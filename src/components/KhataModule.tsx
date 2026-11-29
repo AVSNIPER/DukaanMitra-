@@ -3,7 +3,8 @@ import {
   ArrowLeft,
   ChevronRight,
   Copy,
-  MessageSquare,
+  ExternalLink,
+  MessageCircle,
   Plus,
   Search,
   UserPlus,
@@ -11,6 +12,11 @@ import {
 } from 'lucide-react';
 import type { Customer, KhataTransaction } from '../types';
 import { formatInr, formatPhone, formatTimestamp } from '../utils/format';
+import {
+  buildKhataShareMessage,
+  buildWhatsAppShareUrl,
+  type KhataShareMessageType,
+} from '../utils/whatsapp';
 
 interface KhataModuleProps {
   customers: Customer[];
@@ -109,16 +115,14 @@ export function KhataModule({
             </div>
           </div>
 
-          {selectedCustomer.balance > 0 && (
-            <button
-              type="button"
-              onClick={() => setReminderCustomer(selectedCustomer)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#0E4D3B] hover:bg-[#E8F3EE] whitespace-nowrap"
-            >
-              <MessageSquare className="h-4 w-4" />
-              WhatsApp / SMS Reminder
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setReminderCustomer(selectedCustomer)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#25D366] px-4 text-sm font-bold text-[#062814] transition-colors hover:bg-[#1EBE5D] whitespace-nowrap"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Share via WhatsApp
+          </button>
         </div>
 
         {/* Account Balance & Primary Actions */}
@@ -220,6 +224,7 @@ export function KhataModule({
         {reminderCustomer && (
           <ReminderPreviewModal
             customer={reminderCustomer}
+            transactions={customerTxs}
             onClose={() => setReminderCustomer(null)}
             onNotify={onNotify}
           />
@@ -600,90 +605,149 @@ function KhataTxModal({
 
 function ReminderPreviewModal({
   customer,
+  transactions,
   onClose,
   onNotify,
 }: {
   customer: Customer;
+  transactions: KhataTransaction[];
   onClose: () => void;
   onNotify: (msg: string) => void;
 }) {
+  const [messageType, setMessageType] = useState<KhataShareMessageType>(
+    customer.balance > 0 ? 'REMINDER' : 'SUMMARY'
+  );
   const [channel, setChannel] = useState<'WhatsApp' | 'SMS'>('WhatsApp');
-  const message =
-    `Namaste ${customer.name} ji,\n` +
-    `Sharma Kirana Store (${customer.locality}) se aapka kul udhaar baaki ${formatInr(customer.balance)} hai.\n` +
-    `Kripya suvidha anusar Cash ya UPI (sharmakirana@upi) par jama kar dein.\n` +
-    `Dhanyawad! — DukaanMitra Khata`;
+
+  const message = buildKhataShareMessage(customer, transactions, messageType);
+  const whatsappUrl = buildWhatsAppShareUrl(customer.phone, message);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
+      aria-label="Share via WhatsApp"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
     >
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-[#171C19]">Payment Reminder Preview</h3>
+          <div className="flex items-center gap-2">
+            <MessageCircle className="h-5 w-5 text-[#157A3E]" />
+            <h3 className="text-lg font-bold text-[#171C19]">Share via WhatsApp</h3>
+          </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close modal"
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#535D57] hover:bg-[#F7F6F2]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
+        {/* Message Type: Payment Reminder vs Balance Summary */}
         <div className="mt-3 flex gap-1 rounded-xl bg-[#EFEDE7] p-1">
-          {(['WhatsApp', 'SMS'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setChannel(tab)}
-              className={`min-h-[38px] flex-1 rounded-lg text-xs font-semibold transition-colors ${
-                channel === tab ? 'bg-white text-[#0E4D3B] shadow-xs' : 'text-[#535D57]'
-              }`}
-            >
-              {tab} Preview
-            </button>
-          ))}
+          <button
+            type="button"
+            disabled={customer.balance <= 0}
+            onClick={() => setMessageType('REMINDER')}
+            className={`min-h-[38px] flex-1 rounded-lg text-xs font-semibold transition-colors disabled:opacity-45 ${
+              messageType === 'REMINDER'
+                ? 'bg-white text-[#0E4D3B] shadow-xs'
+                : 'text-[#535D57]'
+            }`}
+          >
+            Payment Reminder
+          </button>
+          <button
+            type="button"
+            onClick={() => setMessageType('SUMMARY')}
+            className={`min-h-[38px] flex-1 rounded-lg text-xs font-semibold transition-colors ${
+              messageType === 'SUMMARY'
+                ? 'bg-white text-[#0E4D3B] shadow-xs'
+                : 'text-[#535D57]'
+            }`}
+          >
+            Balance Summary
+          </button>
         </div>
 
-        <p className="mt-3 text-xs text-[#535D57]">
-          To: {customer.name} · {formatPhone(customer.phone)}
-        </p>
+        {/* Channel Selector */}
+        <div className="mt-2.5 flex items-center justify-between text-xs text-[#535D57]">
+          <span>
+            To: <strong className="text-[#171C19]">{customer.name}</strong> ·{' '}
+            {formatPhone(customer.phone)}
+          </span>
+          <div className="flex items-center gap-2">
+            {(['WhatsApp', 'SMS'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setChannel(tab)}
+                className={`font-semibold transition-colors ${
+                  channel === tab
+                    ? 'text-[#0E4D3B] underline underline-offset-4'
+                    : 'text-[#7B857F] hover:text-[#171C19]'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div
-          className={`mt-2 whitespace-pre-line rounded-xl border border-[#E3DFD5] p-3.5 text-sm leading-relaxed text-[#171C19] ${
+          className={`mt-2.5 max-h-56 overflow-y-auto whitespace-pre-line rounded-xl border border-[#E3DFD5] p-3.5 text-sm leading-relaxed text-[#171C19] ${
             channel === 'WhatsApp' ? 'bg-[#E7F6EC]' : 'bg-[#F7F6F2]'
           }`}
         >
           {message}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={() => {
               navigator.clipboard?.writeText(message).catch(() => {});
-              onNotify(`${channel} reminder message copy ho gaya!`);
+              onNotify(`${channel} message copy ho gaya!`);
             }}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#E3DFD5] px-3.5 text-xs font-semibold text-[#0E4D3B]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E3DFD5] px-3.5 text-xs font-semibold text-[#0E4D3B] hover:bg-[#F7F6F2]"
           >
             <Copy className="h-3.5 w-3.5" />
             Copy Text
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              onNotify(
-                `${channel} payment reminder preview ready: ${customer.name} (${formatPhone(customer.phone)}).`
-              );
-              onClose();
-            }}
-            className="min-h-[44px] rounded-xl bg-[#0E4D3B] px-5 text-sm font-bold text-white hover:bg-[#083528]"
-          >
-            Send {channel} Preview
-          </button>
+          {channel === 'WhatsApp' ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                onNotify(
+                  `WhatsApp ${messageType === 'REMINDER' ? 'payment reminder' : 'balance summary'} ${customer.name} ke liye taiyaar hai.`
+                );
+                onClose();
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#157A3E] px-5 text-sm font-bold text-white transition-colors hover:bg-[#116332] whitespace-nowrap"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Share via WhatsApp
+              <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                onNotify(
+                  `SMS ${messageType === 'REMINDER' ? 'payment reminder' : 'balance summary'} preview ready: ${customer.name} (${formatPhone(customer.phone)}).`
+                );
+                onClose();
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0E4D3B] px-5 text-sm font-bold text-white hover:bg-[#083528] whitespace-nowrap"
+            >
+              Send SMS Preview
+            </button>
+          )}
         </div>
       </div>
     </div>

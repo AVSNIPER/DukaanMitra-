@@ -51,7 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -469,22 +472,20 @@ private fun CustomerDetailView(
                   color = if (currentCustomer.balance > 0) SemanticRed else SemanticGreen,
                 )
               }
-              if (currentCustomer.balance > 0) {
-                OutlinedButton(
-                  onClick = { showReminderDialog = true },
-                  border = BorderStroke(1.dp, ForestTeal),
-                  shape = RoundedCornerShape(12.dp),
-                  modifier = Modifier.height(44.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Chat,
-                    contentDescription = null,
-                    tint = ForestTeal,
-                    modifier = Modifier.size(18.dp),
-                  )
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Text("Reminder", color = ForestTeal, fontWeight = FontWeight.SemiBold)
-                }
+              Button(
+                onClick = { showReminderDialog = true },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF157A3E), contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.height(44.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Rounded.Chat,
+                  contentDescription = null,
+                  tint = Color.White,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Share via WhatsApp", fontWeight = FontWeight.Bold)
               }
             }
 
@@ -551,6 +552,7 @@ private fun CustomerDetailView(
   if (showReminderDialog) {
     PaymentReminderPreviewDialog(
       customer = currentCustomer,
+      transactions = transactions,
       onDismiss = { showReminderDialog = false },
       onSentToast = { msg ->
         viewModel.showSnackbar(msg)
@@ -781,22 +783,82 @@ private fun ManualKhataTransactionDialog(
 @Composable
 private fun PaymentReminderPreviewDialog(
   customer: CustomerEntity,
+  transactions: List<KhataTransactionEntity>,
   onDismiss: () -> Unit,
   onSentToast: (String) -> Unit,
 ) {
+  var messageType by remember(customer.id) {
+    mutableStateOf(if (customer.balance > 0) "REMINDER" else "SUMMARY")
+  }
   var channel by remember { mutableStateOf("WhatsApp") }
   val clipboard = LocalClipboardManager.current
+  val context = LocalContext.current
+
+  val recentLines =
+    transactions.take(3).joinToString("\n") { tx ->
+      val sign = if (tx.type == "UDHAAR") "+" else "-"
+      val label = if (tx.type == "UDHAAR") "Udhaar" else "Jama"
+      "• ${formatTimestamp(tx.timestamp)} — $label $sign${formatInr(tx.amount)} (${tx.note})"
+    }
+
   val previewMessage =
-    "Namaste ${customer.name} ji,\n" +
-      "Sharma Kirana Store (${customer.locality}) se aapka kul udhaar baaki ${formatInr(customer.balance)} hai.\n" +
-      "Kripya suvidha anusar Cash ya UPI (sharmakirana@upi) par jama kar dein.\n" +
-      "Dhanyawad! — DukaanMitra Khata"
+    if (messageType == "REMINDER" && customer.balance > 0) {
+      "Namaste ${customer.name} ji,\n" +
+        "Sharma Kirana Store (${customer.locality}) se aapka kul udhaar baaki ${formatInr(customer.balance)} hai.\n" +
+        "Kripya suvidha anusar Cash ya UPI (sharmakirana@upi) par jama kar dein.\n" +
+        "Dhanyawad! — DukaanMitra Khata"
+    } else {
+      val balText = if (customer.balance > 0) formatInr(customer.balance) else "₹0 (Hisab Clear)"
+      val txBlock = if (recentLines.isNotBlank()) "\nHaal ke Len-Den:\n$recentLines\n" else "\n"
+      val upiLine = if (customer.balance > 0) "UPI: sharmakirana@upi\n" else ""
+      "Namaste ${customer.name} ji,\n" +
+        "Sharma Kirana Store (${customer.locality}) — Aapka Khata Balance Summary:\n" +
+        "Kul Baaki Balance: $balText\n" +
+        txBlock +
+        upiLine +
+        "Dhanyawad! — DukaanMitra Khata"
+    }
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Payment Reminder Preview") },
+    title = { Text("Share via WhatsApp") },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Message Type selector: Payment Reminder vs Balance Summary
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(10.dp))
+              .background(KiranaSurfaceMuted)
+              .padding(4.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          listOf("REMINDER" to "Payment Reminder", "SUMMARY" to "Balance Summary").forEach { (key, label) ->
+            val enabled = key != "REMINDER" || customer.balance > 0
+            val selected = messageType == key
+            Box(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .height(38.dp)
+                  .clip(RoundedCornerShape(8.dp))
+                  .background(if (selected) KiranaSurface else Color.Transparent)
+                  .clickable(enabled = enabled) { messageType = key },
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (!enabled) InkMuted else if (selected) ForestTeal else InkSecondary,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+
+        // Channel selector: WhatsApp vs SMS
         Row(
           modifier =
             Modifier
@@ -812,7 +874,7 @@ private fun PaymentReminderPreviewDialog(
               modifier =
                 Modifier
                   .weight(1f)
-                  .height(38.dp)
+                  .height(36.dp)
                   .clip(RoundedCornerShape(8.dp))
                   .background(if (selected) KiranaSurface else Color.Transparent)
                   .clickable { channel = tab },
@@ -862,7 +924,7 @@ private fun PaymentReminderPreviewDialog(
         TextButton(
           onClick = {
             clipboard.setText(AnnotatedString(previewMessage))
-            onSentToast("$channel reminder message copy ho gaya!")
+            onSentToast("$channel message copy ho gaya!")
           },
           modifier = Modifier.align(Alignment.End),
         ) {
@@ -875,11 +937,28 @@ private fun PaymentReminderPreviewDialog(
     confirmButton = {
       Button(
         onClick = {
-          onSentToast("$channel reminder preview ready: ${customer.name} ko bhej diya (Demo Preview).")
+          if (channel == "WhatsApp") {
+            val digits = customer.phone.filter { it.isDigit() }
+            val waPhone = if (digits.length == 10) "91$digits" else digits
+            val waUri = Uri.parse("https://wa.me/$waPhone?text=${Uri.encode(previewMessage)}")
+            try {
+              context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
+            } catch (_: Exception) {
+              val shareIntent =
+                Intent(Intent.ACTION_SEND).apply {
+                  type = "text/plain"
+                  putExtra(Intent.EXTRA_TEXT, previewMessage)
+                }
+              context.startActivity(Intent.createChooser(shareIntent, "Share via WhatsApp"))
+            }
+            onSentToast("WhatsApp share open ho raha hai (${customer.name}).")
+          } else {
+            onSentToast("SMS preview ready: ${customer.name} (${formatPhoneDisplay(customer.phone)}).")
+          }
         },
-        colors = ButtonDefaults.buttonColors(containerColor = ForestTeal),
+        colors = ButtonDefaults.buttonColors(containerColor = SemanticGreen),
       ) {
-        Text("Send $channel Preview")
+        Text(if (channel == "WhatsApp") "Share via WhatsApp" else "Send SMS Preview")
       }
     },
     dismissButton = {
