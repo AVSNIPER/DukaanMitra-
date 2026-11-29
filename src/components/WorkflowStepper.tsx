@@ -1,15 +1,23 @@
 import { Check } from 'lucide-react';
-import type { WorkflowStage } from '../types';
+import type { AppLanguage, WorkflowStage } from '../types';
+import { getTranslations } from '../utils/i18n';
 
-const STAGES: Array<{ key: WorkflowStage; label: string }> = [
-  { key: 'UNDERSTAND', label: 'Understand' },
-  { key: 'VALIDATE', label: 'Validate' },
-  { key: 'CONFIRM', label: 'Confirm' },
-  { key: 'SAVE', label: 'Save' },
-  { key: 'VERIFY', label: 'Verify' },
-];
+export function WorkflowStepper({
+  stage,
+  language = 'HINGLISH',
+}: {
+  stage: WorkflowStage;
+  language?: AppLanguage;
+}) {
+  const t = getTranslations(language);
+  const stages: Array<{ key: WorkflowStage; label: string }> = [
+    { key: 'UNDERSTAND', label: t.stageUnderstand },
+    { key: 'VALIDATE', label: t.stageValidate },
+    { key: 'CONFIRM', label: t.stageConfirm },
+    { key: 'SAVE', label: t.stageSave },
+    { key: 'VERIFY', label: t.stageVerify },
+  ];
 
-export function WorkflowStepper({ stage }: { stage: WorkflowStage }) {
   const activeIdx =
     stage === 'IDLE'
       ? -1
@@ -25,7 +33,7 @@ export function WorkflowStepper({ stage }: { stage: WorkflowStage }) {
 
   return (
     <div className="flex items-center justify-between gap-1 rounded-xl bg-[#E8F3EE] px-3 py-2 overflow-x-auto">
-      {STAGES.map((item, idx) => {
+      {stages.map((item, idx) => {
         const done = idx < activeIdx;
         const active = idx === activeIdx;
         return (
@@ -54,3 +62,4 @@ export function WorkflowStepper({ stage }: { stage: WorkflowStage }) {
     </div>
   );
 }
+

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Cloud,
   CloudOff,
+  Globe,
   Home,
   Mic,
   Package,
@@ -15,6 +16,7 @@ import type {
   AppSnapshot,
   Customer,
   DisambiguationRequest,
+  KhataPurchasedItem,
   NavTab,
   ParsedIntent,
   PendingConfirmation,
@@ -23,6 +25,11 @@ import type {
   WorkflowStage,
 } from './types';
 import { formatInr, generateUuid } from './utils/format';
+import {
+  LANGUAGE_OPTIONS,
+  getLanguageOption,
+  getTranslations,
+} from './utils/i18n';
 import {
   FOLLOW_UP_MESSAGE,
   GREETINGS,
@@ -1050,6 +1057,8 @@ export default function App() {
     type: 'UDHAAR' | 'PAYMENT';
     amount: number;
     note: string;
+    items?: KhataPurchasedItem[];
+    timestamp?: number;
   }) => {
     const opUuid = generateUuid();
     const customer = snapshot?.customers.find((c) => c.id === payload.customerId);
@@ -1174,6 +1183,9 @@ export default function App() {
     }
   };
 
+  const t = getTranslations(language);
+  const currentLangOption = getLanguageOption(language);
+
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-[#171C19] pb-20 lg:pb-8">
       {/* Strict 3-Zone Top Bar Contract */}
@@ -1190,10 +1202,10 @@ export default function App() {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#535D57]">
             {(
               [
-                ['home', 'Home'],
-                ['khata', 'Khata'],
-                ['stock', 'Stock'],
-                ['sales', 'Sales'],
+                ['home', t.navHome],
+                ['khata', t.navKhata],
+                ['stock', t.navStock],
+                ['sales', t.navSales],
               ] as const
             ).map(([tab, label]) => (
               <button
@@ -1218,7 +1230,7 @@ export default function App() {
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0E4D3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#083528] whitespace-nowrap shrink-0"
             >
               <Phone className="h-4 w-4" />
-              Call Assistant
+              {t.callAssistantBtn}
             </button>
           </div>
         </div>
@@ -1226,39 +1238,59 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-        {/* Workspace Utility Toolbar (Language Switch + Offline Test Switch) */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        {/* Workspace Utility Toolbar (Language Switch + Regional Languages + Offline Test Switch) */}
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#E3DFD5] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[#535D57]">
-            Registered Dukaan:{' '}
+            {t.registeredDukaanLabel}{' '}
             <strong className="font-bold text-[#171C19]">Amit Kushwaha</strong> (Amit Kushwaha
-            Kirana Store) · Your Shop, Your Language, Your AI Business Partner
+            Kirana Store) · <span className="text-xs">{t.shopTagline}</span>
           </p>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1 rounded-xl bg-[#EFEDE7] p-1">
-              {(
-                [
-                  ['HINGLISH', 'Hinglish'],
-                  ['HINDI', 'हिंदी'],
-                  ['ENGLISH', 'English'],
-                ] as const
-              ).map(([code, label]) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Primary & Regional Language Selector Pills + Dropdown */}
+            <div
+              role="group"
+              aria-label="Interface Language Selector"
+              className="flex flex-wrap items-center gap-1 rounded-xl bg-[#EFEDE7] p-1"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
                 <button
-                  key={code}
+                  key={opt.code}
                   type="button"
                   onClick={() => {
-                    setLanguage(code);
-                    resetVoiceSession(code);
+                    setLanguage(opt.code);
+                    resetVoiceSession(opt.code);
                   }}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    language === code
-                      ? 'bg-white text-[#0E4D3B] shadow-xs'
-                      : 'text-[#535D57] hover:text-[#171C19]'
+                  title={`${opt.nativeLabel} (${opt.englishName} - ${opt.regionLabel})`}
+                  className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    language === opt.code
+                      ? 'bg-[#0E4D3B] text-white shadow-xs'
+                      : 'text-[#535D57] hover:bg-white/60 hover:text-[#171C19]'
                   }`}
                 >
-                  {label}
+                  {opt.nativeLabel}
                 </button>
               ))}
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#E3DFD5] bg-[#F7F6F2] px-2.5 py-1.5 text-xs text-[#0E4D3B]">
+              <Globe className="h-3.5 w-3.5 shrink-0" />
+              <select
+                aria-label="Select Regional Language"
+                value={language}
+                onChange={(e) => {
+                  const nextLang = e.target.value as AppLanguage;
+                  setLanguage(nextLang);
+                  resetVoiceSession(nextLang);
+                }}
+                className="bg-transparent font-semibold text-[#0E4D3B] focus:outline-none"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.nativeLabel} ({opt.englishName})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <button
@@ -1272,14 +1304,14 @@ export default function App() {
                   showToast('Offline Mode ON — ab entries safe sync queue mein store hongi.');
                 }
               }}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 isOffline
                   ? 'border-[#B45309] bg-[#FEF3E2] text-[#B45309]'
                   : 'border-[#E3DFD5] bg-white text-[#0E4D3B] hover:bg-[#F7F6F2]'
               }`}
             >
               {isOffline ? <CloudOff className="h-4 w-4" /> : <Cloud className="h-4 w-4" />}
-              {isOffline ? 'Offline Mode' : 'Online Sync'}
+              {isOffline ? t.offlineModeBtn : t.onlineSyncBtn}
             </button>
           </div>
         </div>
@@ -1290,6 +1322,7 @@ export default function App() {
             isOffline={isOffline}
             pendingCount={offlineQueue.length}
             isSyncing={isSyncing}
+            language={language}
             onSyncNow={syncOfflineQueue}
             onGoOnline={() => {
               setSimulatedOffline(false);
@@ -1300,7 +1333,7 @@ export default function App() {
 
         {loading && !snapshot ? (
           <div className="rounded-2xl border border-[#E3DFD5] bg-white p-12 text-center text-sm text-[#535D57]">
-            DukaanMitra database load ho raha hai...
+            {t.loadingDbText}
           </div>
         ) : activeTab === 'home' && snapshot ? (
           /* Home Tab: 2-column responsive layout (Voice Anchor + Live Pulse + Quick Demos on Left, Live Conversational Assistant Docked on Right on Desktop) */
@@ -1308,15 +1341,15 @@ export default function App() {
             <div className="space-y-6 lg:col-span-6">
               {/* Dominant Focal Anchor: Prominent "Speak to DukaanMitra" Mic Hero */}
               <section className="rounded-3xl bg-[#0E4D3B] px-6 py-8 text-center text-white">
-                <h1 className="mx-auto max-w-md text-2xl font-bold leading-snug sm:text-3xl">
-                  {language === 'HINDI'
-                    ? 'नमस्ते! आज दुकान के लिए क्या करना है?'
-                    : language === 'ENGLISH'
-                      ? 'Namaste! How can I help your shop today?'
-                      : 'Namaste! Aaj dukaan ke liye kya karna hai?'}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white/90">
+                  <Globe className="h-3.5 w-3.5" />
+                  {currentLangOption.nativeLabel} · {currentLangOption.regionLabel}
+                </span>
+                <h1 className="mx-auto mt-3 max-w-md text-2xl font-bold leading-snug sm:text-3xl">
+                  {t.heroTitle}
                 </h1>
                 <p className="mt-2 text-sm text-white/80">
-                  Udhaar likhna, aaj ki sale ya stock check karna — bas bol kar batayein
+                  {t.heroSubtitle}
                 </p>
 
                 <div className="mt-6 flex flex-col items-center">
@@ -1328,7 +1361,7 @@ export default function App() {
                         setMobileVoiceOpen(true);
                         handleMicToggle();
                       }}
-                      aria-label="Speak to DukaanMitra"
+                      aria-label={t.speakToDukaanMitraBtn}
                       className={`relative flex h-24 w-24 items-center justify-center rounded-full shadow-lg transition-transform active:scale-95 ${
                         isListening
                           ? 'bg-[#C42424]'
@@ -1348,7 +1381,7 @@ export default function App() {
                     className="mt-5 inline-flex min-h-[52px] w-full max-w-xs items-center justify-center gap-2 rounded-2xl bg-white px-6 text-base font-bold text-[#083528] transition-colors hover:bg-[#E8F3EE]"
                   >
                     <Mic className="h-5 w-5 text-[#D9581A]" />
-                    Speak to DukaanMitra
+                    {t.speakToDukaanMitraBtn}
                   </button>
 
                   <button
@@ -1356,26 +1389,26 @@ export default function App() {
                     onClick={() => setMobileVoiceOpen(true)}
                     className="mt-2 text-xs font-medium text-white/80 underline-offset-4 hover:underline lg:hidden"
                   >
-                    Open Voice Conversation & Type Input
+                    {t.openVoiceSheetLink}
                   </button>
                 </div>
               </section>
 
               {/* Live Business Pulse Strip */}
               <section>
-                <h2 className="mb-3 text-base font-bold text-[#171C19]">Aaj Ka Hisaab (Live)</h2>
+                <h2 className="mb-3 text-base font-bold text-[#171C19]">{t.livePulseHeading}</h2>
                 <div className="grid grid-cols-3 gap-3">
                   <button
                     type="button"
                     onClick={() => setActiveTab('sales')}
                     className="rounded-2xl border border-[#E3DFD5] bg-white p-3.5 text-left transition-colors hover:bg-[#FAF9F6]"
                   >
-                    <p className="text-xs text-[#535D57]">Aaj ki Sale</p>
+                    <p className="text-xs text-[#535D57]">{t.todaySaleCardTitle}</p>
                     <p className="mt-1 font-mono text-lg font-bold text-[#157A3E] tabular-nums sm:text-xl">
                       {formatInr(snapshot.todaySummary.totalAmount)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#7B857F]">
-                      {snapshot.todaySummary.billCount} bills
+                      {snapshot.todaySummary.billCount} {t.billsCountSuffix}
                     </p>
                   </button>
 
@@ -1384,11 +1417,11 @@ export default function App() {
                     onClick={() => setActiveTab('khata')}
                     className="rounded-2xl border border-[#E3DFD5] bg-white p-3.5 text-left transition-colors hover:bg-[#FAF9F6]"
                   >
-                    <p className="text-xs text-[#535D57]">Total Udhaar</p>
+                    <p className="text-xs text-[#535D57]">{t.totalUdhaarCardTitle}</p>
                     <p className="mt-1 font-mono text-lg font-bold text-[#D9581A] tabular-nums sm:text-xl">
                       {formatInr(snapshot.totalUdhaar)}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#7B857F]">Baaki vasooli</p>
+                    <p className="mt-0.5 text-[11px] text-[#7B857F]">{t.pendingCollectionSub}</p>
                   </button>
 
                   <button
@@ -1396,16 +1429,16 @@ export default function App() {
                     onClick={() => setActiveTab('stock')}
                     className="rounded-2xl border border-[#E3DFD5] bg-white p-3.5 text-left transition-colors hover:bg-[#FAF9F6]"
                   >
-                    <p className="text-xs text-[#535D57]">Kam Stock</p>
+                    <p className="text-xs text-[#535D57]">{t.lowStockCardTitle}</p>
                     <p
                       className={`mt-1 font-mono text-lg font-bold tabular-nums sm:text-xl ${
                         snapshot.lowStockCount > 0 ? 'text-[#C42424]' : 'text-[#0E4D3B]'
                       }`}
                     >
-                      {snapshot.lowStockCount} items
+                      {snapshot.lowStockCount} {t.itemsCountSuffix}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#7B857F]">
-                      {snapshot.lowStockCount > 0 ? 'Order dein' : 'Sab theek'}
+                      {snapshot.lowStockCount > 0 ? t.orderNowSub : t.allGoodSub}
                     </p>
                   </button>
                 </div>
@@ -1415,50 +1448,50 @@ export default function App() {
               <section>
                 <div className="mb-3">
                   <h2 className="text-base font-bold text-[#171C19]">
-                    Bol kar dekhein (Interactive Voice Demos)
+                    {t.demosHeading}
                   </h2>
                   <p className="text-xs text-[#535D57]">
-                    Tap karke seedha demo chalayein ya Mic button se khud apni awaaz mein bolein
+                    {t.demosSubtitle}
                   </p>
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-[#E3DFD5] bg-white divide-y divide-[#EFEDE7]">
                   {[
                     {
-                      title: '1. Add Udhaar + Duplicate Customer Check',
-                      subtitle: '"Rahul Sharma ko 500 rupaye ka udhaar diya."',
+                      title: t.demo1Title,
+                      subtitle: t.demo1Sub,
                       action: () => runDemoScenario('Rahul Sharma ko 500 rupaye ka udhaar diya.'),
                     },
                     {
-                      title: '2. Check Today’s Sales (Live DB)',
-                      subtitle: '"Aaj kitni sale hui?"',
+                      title: t.demo2Title,
+                      subtitle: t.demo2Sub,
                       action: () => runDemoScenario('Aaj kitni sale hui?'),
                     },
                     {
-                      title: '3. Check Maggi Stock & Low-Stock Warning',
-                      subtitle: '"Dukaan mein kitna Maggi stock bacha hai?"',
+                      title: t.demo3Title,
+                      subtitle: t.demo3Sub,
                       action: () => runDemoScenario('Dukaan mein kitna Maggi stock bacha hai?'),
                     },
                     {
-                      title: '4. Incorrect Amount Correction Flow',
-                      subtitle: '"Meena Devi ko 5000 rupaye ka udhaar diya." (then correct to ₹500)',
+                      title: t.demo4Title,
+                      subtitle: t.demo4Sub,
                       action: () => runDemoScenario('Meena Devi ko 5000 rupaye ka udhaar diya.'),
                     },
                     {
-                      title: '5. Record Payment (Hinglish Jama)',
-                      subtitle: '"Priya Verma ne 300 rupaye jama kiye."',
+                      title: t.demo5Title,
+                      subtitle: t.demo5Sub,
                       action: () => runDemoScenario('Priya Verma ne 300 rupaye jama kiye.'),
                     },
                     {
-                      title: '6. Noisy Audio Scenario (2 Retries → Text Input)',
-                      subtitle: 'Background shor handling + automatic manual text fallback',
+                      title: t.demo6Title,
+                      subtitle: t.demo6Sub,
                       action: () => {
                         setMobileVoiceOpen(true);
                         handleNoisyAudio();
                       },
                     },
                     {
-                      title: '7. Simulated Phone Call (DukaanMitra Call)',
-                      subtitle: 'Voice call experience synced directly with Khata & Sales',
+                      title: t.demo7Title,
+                      subtitle: t.demo7Sub,
                       action: handleStartCall,
                     },
                   ].map((demo) => (
@@ -1495,6 +1528,7 @@ export default function App() {
                 ttsEnabled={ttsEnabled}
                 isOffline={isOffline}
                 infoBanner={infoBanner}
+                language={language}
                 onMicClick={handleMicToggle}
                 onSubmitText={handleUserUtterance}
                 onSelectCustomer={handleSelectDisambiguated}
@@ -1517,8 +1551,10 @@ export default function App() {
           <KhataModule
             customers={snapshot.customers}
             transactions={snapshot.transactions}
+            products={snapshot.products}
             totalUdhaar={snapshot.totalUdhaar}
             todayPayments={snapshot.todayPayments}
+            language={language}
             onAddCustomer={handleAddCustomer}
             onUpdateCustomer={handleUpdateCustomer}
             onDeleteCustomer={handleDeleteCustomer}
@@ -1528,6 +1564,7 @@ export default function App() {
         ) : activeTab === 'stock' && snapshot ? (
           <InventoryModule
             products={snapshot.products}
+            language={language}
             onAddProduct={handleAddProduct}
             onUpdateStock={handleManualStockUpdate}
             onVoiceStockSearch={() => {
@@ -1542,6 +1579,7 @@ export default function App() {
             sevenDayChart={snapshot.sevenDayChart}
             sales={snapshot.sales}
             insights={snapshot.insights}
+            language={language}
             onAddSale={handleManualSale}
           />
         ) : null}
@@ -1563,6 +1601,7 @@ export default function App() {
               ttsEnabled={ttsEnabled}
               isOffline={isOffline}
               infoBanner={infoBanner}
+              language={language}
               onMicClick={handleMicToggle}
               onSubmitText={handleUserUtterance}
               onSelectCustomer={handleSelectDisambiguated}
@@ -1589,10 +1628,10 @@ export default function App() {
         <div className="grid h-16 grid-cols-4 items-center">
           {(
             [
-              ['home', 'Home', Home],
-              ['khata', 'Khata', BookOpen],
-              ['stock', 'Stock', Package],
-              ['sales', 'Sales', BarChart3],
+              ['home', t.navHome, Home],
+              ['khata', t.navKhata, BookOpen],
+              ['stock', t.navStock, Package],
+              ['sales', t.navSales, BarChart3],
             ] as const
           ).map(([tab, label, IconComp]) => {
             const active = activeTab === tab;
@@ -1630,6 +1669,7 @@ export default function App() {
         isMuted={callMuted}
         isSpeakerOn={callSpeaker}
         lastCaption={callCaption}
+        language={language}
         activeDisambiguation={activeDisambiguation}
         activeConfirmation={activeConfirmation}
         onToggleMute={() => {

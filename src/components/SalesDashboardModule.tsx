@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Banknote, Plus, QrCode, TrendingUp, X } from 'lucide-react';
-import type { DailySalesSummary, DayChartPoint, Sale } from '../types';
+import type { AppLanguage, DailySalesSummary, DayChartPoint, Sale } from '../types';
 import { formatInr, formatTimestamp } from '../utils/format';
+import { getTranslations, type UiTranslations } from '../utils/i18n';
 
 interface SalesDashboardModuleProps {
   todaySummary: DailySalesSummary;
   sevenDayChart: DayChartPoint[];
   sales: Sale[];
   insights: string[];
+  language?: AppLanguage;
   onAddSale: (payload: {
     amount: number;
     paymentMode: 'CASH' | 'UPI';
@@ -20,8 +22,10 @@ export function SalesDashboardModule({
   sevenDayChart,
   sales,
   insights,
+  language = 'HINGLISH',
   onAddSale,
 }: SalesDashboardModuleProps) {
+  const t = getTranslations(language);
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(
     Math.max(0, sevenDayChart.length - 1)
   );
@@ -43,9 +47,9 @@ export function SalesDashboardModule({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[#171C19]">Sales Dashboard</h1>
+          <h1 className="text-2xl font-bold text-[#171C19]">{t.salesTitle}</h1>
           <p className="text-sm text-[#535D57]">
-            Aaj aur pichle 7 din ka live kirana business hisaab
+            {t.salesSubtitle}
           </p>
         </div>
         <button
@@ -54,13 +58,13 @@ export function SalesDashboardModule({
           className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#0E4D3B] px-4 text-sm font-semibold text-white hover:bg-[#083528] whitespace-nowrap"
         >
           <Plus className="h-4 w-4" />
-          Nayi Sale Add Karein
+          {t.addNewSaleBtn}
         </button>
       </div>
 
       {/* Today's Total Sales Hero Card */}
       <div className="rounded-2xl bg-[#0E4D3B] p-6 text-white">
-        <p className="text-sm font-medium text-white/80">Aaj Ki Total Sale</p>
+        <p className="text-sm font-medium text-white/80">{t.richTodayTotalSale}</p>
         <p className="mt-1 font-mono text-4xl font-bold tabular-nums">
           {formatInr(todaySummary.totalAmount)}
         </p>
@@ -69,7 +73,7 @@ export function SalesDashboardModule({
           <div className="flex items-center gap-3 rounded-xl bg-white/12 px-4 py-3">
             <Banknote className="h-5 w-5 text-[#86EFAC]" />
             <div>
-              <p className="text-xs text-white/75">Cash Sale</p>
+              <p className="text-xs text-white/75">{t.cashSaleLabel}</p>
               <p className="font-mono text-lg font-bold tabular-nums">
                 {formatInr(todaySummary.cashAmount)}
               </p>
@@ -78,7 +82,7 @@ export function SalesDashboardModule({
           <div className="flex items-center gap-3 rounded-xl bg-white/12 px-4 py-3">
             <QrCode className="h-5 w-5 text-[#FDE68A]" />
             <div>
-              <p className="text-xs text-white/75">UPI / QR Sale</p>
+              <p className="text-xs text-white/75">{t.upiSaleLabel}</p>
               <p className="font-mono text-lg font-bold tabular-nums">
                 {formatInr(todaySummary.upiAmount)}
               </p>
@@ -87,7 +91,7 @@ export function SalesDashboardModule({
         </div>
 
         <p className="mt-4 text-xs text-white/80 tabular-nums">
-          {todaySummary.billCount} bills today · 7-Day Total: {formatInr(sevenDayTotal)}
+          {todaySummary.billCount} {t.billsTodayLabel} · {t.sevenDayTotalLabel}: {formatInr(sevenDayTotal)}
         </p>
       </div>
 
@@ -96,7 +100,7 @@ export function SalesDashboardModule({
         <div className="rounded-2xl border border-[#E3DFD5] bg-white p-5 lg:col-span-7">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-[#171C19]">7-Day Sales Trend</h2>
+              <h2 className="text-base font-bold text-[#171C19]">{t.sevenDayTrendTitle}</h2>
               {selectedDay && (
                 <p className="text-xs text-[#535D57]">
                   {selectedDay.dayLabel} ({selectedDay.dateLabel})
@@ -168,7 +172,7 @@ export function SalesDashboardModule({
         <div className="rounded-2xl border border-[#E3DFD5] bg-white p-5 lg:col-span-5">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-[#0E4D3B]" />
-            <h2 className="text-base font-bold text-[#171C19]">Dukaan Insights</h2>
+            <h2 className="text-base font-bold text-[#171C19]">{t.dukaanInsightsTitle}</h2>
           </div>
           <div className="mt-3 divide-y divide-[#EFEDE7]">
             {insights.map((line, i) => (
@@ -183,7 +187,9 @@ export function SalesDashboardModule({
       {/* Recent Sales Ledger */}
       <div className="overflow-hidden rounded-2xl border border-[#E3DFD5] bg-white">
         <div className="border-b border-[#E3DFD5] px-5 py-3.5">
-          <h2 className="text-base font-bold text-[#171C19]">Recent Sales ({sales.length})</h2>
+          <h2 className="text-base font-bold text-[#171C19]">
+            {t.recentSalesTitle} ({sales.length})
+          </h2>
         </div>
         <div className="divide-y divide-[#EFEDE7]">
           {sales.slice(0, 15).map((sale) => (
@@ -206,6 +212,7 @@ export function SalesDashboardModule({
 
       {showAddSale && (
         <AddSaleModal
+          t={t}
           onClose={() => setShowAddSale(false)}
           onConfirm={async (amount, paymentMode, itemsSummary) => {
             await onAddSale({ amount, paymentMode, itemsSummary });
@@ -218,9 +225,11 @@ export function SalesDashboardModule({
 }
 
 function AddSaleModal({
+  t,
   onClose,
   onConfirm,
 }: {
+  t: UiTranslations;
   onClose: () => void;
   onConfirm: (amount: number, mode: 'CASH' | 'UPI', items: string) => Promise<void>;
 }) {
@@ -240,7 +249,7 @@ function AddSaleModal({
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-bold text-[#171C19]">
-            {stepConfirm ? 'Sale Save Confirm Karein' : 'Nayi Sale Add Karein'}
+            {stepConfirm ? t.confirmSaleTitle : t.addNewSaleBtn}
           </h3>
           <button
             type="button"
@@ -258,7 +267,7 @@ function AddSaleModal({
               min={1}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="Sale Amount (₹) *"
+              placeholder={t.amountPlaceholder}
               className="min-h-[48px] w-full rounded-xl border border-[#E3DFD5] px-3.5 font-mono text-base tabular-nums"
             />
             <div className="flex gap-1 rounded-xl bg-[#EFEDE7] p-1">
@@ -279,14 +288,14 @@ function AddSaleModal({
               type="text"
               value={items}
               onChange={(e) => setItems(e.target.value)}
-              placeholder="Items Summary (e.g. Atta, Dal, Maggi)"
+              placeholder={t.notePlaceholder}
               className="min-h-[46px] w-full rounded-xl border border-[#E3DFD5] px-3.5 text-sm"
             />
           </div>
         ) : (
           <div className="mt-4 rounded-xl bg-[#F7F6F2] p-4 text-sm text-[#171C19]">
-            Aaj ke sales register mein <strong className="font-mono">{formatInr(parsed)}</strong> (
-            {mode}) save karna hai?
+            {t.todaySaleConfirmPrefix}: <strong className="font-mono">{formatInr(parsed)}</strong> (
+            {mode})
           </div>
         )}
 
@@ -296,7 +305,7 @@ function AddSaleModal({
             onClick={() => (stepConfirm ? setStepConfirm(false) : onClose())}
             className="min-h-[44px] rounded-xl border border-[#E3DFD5] px-4 text-sm font-semibold text-[#535D57]"
           >
-            {stepConfirm ? 'Back' : 'Cancel'}
+            {stepConfirm ? t.backBtn : t.cancelActionBtn}
           </button>
           {!stepConfirm ? (
             <button
@@ -305,7 +314,7 @@ function AddSaleModal({
               onClick={() => setStepConfirm(true)}
               className="min-h-[44px] rounded-xl bg-[#D9581A] px-5 text-sm font-bold text-white hover:bg-[#B34410] disabled:opacity-50"
             >
-              Verify Sale
+              {t.verifySaleBtn}
             </button>
           ) : (
             <button
@@ -313,7 +322,7 @@ function AddSaleModal({
               onClick={() => onConfirm(parsed, mode, items.trim() || 'Counter kirana sale')}
               className="min-h-[44px] rounded-xl bg-[#157A3E] px-5 text-sm font-bold text-white hover:bg-[#116332]"
             >
-              Haan, Save Karein
+              {t.yesSaveBtn}
             </button>
           )}
         </div>
@@ -321,3 +330,4 @@ function AddSaleModal({
     </div>
   );
 }
+

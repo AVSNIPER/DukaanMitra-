@@ -1,4 +1,5 @@
 import type { AppLanguage } from '../types';
+import { getLanguageOption } from './i18n';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -49,16 +50,17 @@ export function speakHindiHinglish(text: string, lang: AppLanguage, enabled: boo
   try {
     window.speechSynthesis.cancel();
     const clean = text
-      .replace(/₹/g, 'rupaye ')
+      .replace(/₹/g, lang === 'ENGLISH' ? 'rupees ' : 'rupaye ')
       .replace(/\n/g, '. ')
       .replace(/·/g, ', ');
     const utterance = new SpeechSynthesisUtterance(clean);
-    const targetLang = lang === 'HINDI' ? 'hi-IN' : 'en-IN';
+    const targetLang = getLanguageOption(lang).speechLocale;
     utterance.lang = targetLang;
     utterance.rate = 0.98;
     const voices = window.speechSynthesis.getVoices();
     const preferred =
       voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.split('-')[0].toLowerCase())) ||
       voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
       voices.find((v) => v.lang.toLowerCase().includes('in'));
     if (preferred) utterance.voice = preferred;
@@ -98,7 +100,7 @@ export function startBrowserSpeechRecognition(opts: {
 
   try {
     const recognition = new Ctor();
-    recognition.lang = opts.lang === 'HINDI' ? 'hi-IN' : 'en-IN';
+    recognition.lang = getLanguageOption(opts.lang).speechLocale;
     recognition.continuous = false;
     recognition.interimResults = true;
     recognition.maxAlternatives = 2;

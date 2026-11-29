@@ -1,5 +1,6 @@
 import type { Customer, KhataTransaction } from '../types';
-import { formatInr, formatTimestamp } from './format';
+import { formatInr } from './format';
+import { formatPurchaseDayAndDate, resolveTransactionItems } from './itemizedPurchase';
 
 export type KhataShareMessageType = 'REMINDER' | 'SUMMARY';
 
@@ -20,7 +21,7 @@ export function normalizeIndianWhatsAppPhone(phone: string): string {
 
 export function buildKhataShareMessage(
   customer: Pick<Customer, 'name' | 'locality' | 'balance'>,
-  transactions: Pick<KhataTransaction, 'type' | 'amount' | 'note' | 'timestamp'>[],
+  transactions: Pick<KhataTransaction, 'type' | 'amount' | 'note' | 'timestamp' | 'items'>[],
   messageType: KhataShareMessageType,
   storeName = REGISTERED_STORE_NAME,
   upiId = REGISTERED_UPI_ID
@@ -42,8 +43,24 @@ export function buildKhataShareMessage(
     .map((tx) => {
       const sign = tx.type === 'UDHAAR' ? '+' : '-';
       const label = tx.type === 'UDHAAR' ? 'Udhaar' : 'Jama';
+      const dayAndDate = formatPurchaseDayAndDate(tx.timestamp, 'ENGLISH');
+      if (tx.type === 'UDHAAR') {
+        const items = resolveTransactionItems(tx);
+        const itemDetails =
+          items.length > 0
+            ? items
+                .map((it) =>
+                  it.quantity > 1
+                    ? `${it.name}: ${it.quantity} × ${formatInr(it.unitPrice)} = ${formatInr(it.totalPrice)}`
+                    : `${it.name}: ${formatInr(it.totalPrice)}`
+                )
+                .join(', ')
+            : tx.note?.trim() || '';
+        const suffix = itemDetails ? ` (${itemDetails})` : '';
+        return `• ${dayAndDate.dayName}, ${dayAndDate.dateText} — ${label} ${sign}${formatInr(tx.amount)}${suffix}`;
+      }
       const noteText = tx.note?.trim() ? ` (${tx.note.trim()})` : '';
-      return `• ${formatTimestamp(tx.timestamp)} — ${label} ${sign}${formatInr(tx.amount)}${noteText}`;
+      return `• ${dayAndDate.dayName}, ${dayAndDate.dateText} — ${label} ${sign}${formatInr(tx.amount)}${noteText}`;
     })
     .join('\n');
 

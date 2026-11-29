@@ -459,6 +459,11 @@ private fun SpeakHeroCard(
             AppLanguage.HINDI -> "नमस्ते! आज दुकान के लिए क्या करना है?"
             AppLanguage.ENGLISH -> "Namaste! How can I help your shop today?"
             AppLanguage.HINGLISH -> "Namaste! Aaj dukaan ke liye kya karna hai?"
+            AppLanguage.MARATHI -> "नमस्कार! आज दुकानासाठी काय करायचे आहे?"
+            AppLanguage.PUNJABI -> "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਅੱਜ ਦੁਕਾਨ ਲਈ ਕੀ ਕਰਨਾ ਹੈ?"
+            AppLanguage.BHOJPURI -> "प्रणाम! आज दुकान खातिर का करे के बा?"
+            AppLanguage.TAMIL -> "வணக்கம்! இன்று உங்கள் கடைக்கு என்ன செய்ய வேண்டும்?"
+            AppLanguage.TELUGU -> "నమస్కారం! ఈరోజు మీ దుకాణం కోసం ఏమి చేయాలి?"
           },
         style = MaterialTheme.typography.titleMedium,
         color = Color.White.copy(alpha = 0.92f),
@@ -511,7 +516,16 @@ private fun SpeakHeroCard(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-          text = "Speak to DukaanMitra",
+          text =
+            when (language) {
+              AppLanguage.HINDI -> "दुकानमित्र से बोलें"
+              AppLanguage.MARATHI -> "दुकानमित्रशी बोला"
+              AppLanguage.PUNJABI -> "ਦੁਕਾਨਮਿੱਤਰ ਨਾਲ ਬੋਲੋ"
+              AppLanguage.BHOJPURI -> "दुकानमित्र से बोलीं"
+              AppLanguage.TAMIL -> "DukaanMitra-விடம் பேசுங்கள்"
+              AppLanguage.TELUGU -> "DukaanMitra తో మాట్లాడండి"
+              else -> "Speak to DukaanMitra"
+            },
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
         )
@@ -521,7 +535,12 @@ private fun SpeakHeroCard(
 
       TextButton(onClick = onOpenChatClick) {
         Text(
-          text = "DukaanMitra se bolein ya type karein",
+          text =
+            when (language) {
+              AppLanguage.HINDI -> "दुकानमित्र से बोलें या टाइप करें"
+              AppLanguage.ENGLISH -> "Speak or type to DukaanMitra"
+              else -> "DukaanMitra se bolein ya type karein"
+            },
           style = MaterialTheme.typography.bodyMedium,
           color = Color.White.copy(alpha = 0.85f),
         )

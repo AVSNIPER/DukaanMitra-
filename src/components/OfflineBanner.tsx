@@ -1,9 +1,12 @@
 import { CloudOff, RefreshCw } from 'lucide-react';
+import type { AppLanguage } from '../types';
+import { getTranslations } from '../utils/i18n';
 
 interface OfflineBannerProps {
   isOffline: boolean;
   pendingCount: number;
   isSyncing: boolean;
+  language?: AppLanguage;
   onSyncNow: () => void;
   onGoOnline: () => void;
 }
@@ -12,10 +15,12 @@ export function OfflineBanner({
   isOffline,
   pendingCount,
   isSyncing,
+  language = 'HINGLISH',
   onSyncNow,
   onGoOnline,
 }: OfflineBannerProps) {
   if (!isOffline && pendingCount === 0) return null;
+  const t = getTranslations(language);
 
   return (
     <div
@@ -31,15 +36,15 @@ export function OfflineBanner({
         <div>
           <p className="text-sm font-semibold">
             {isOffline
-              ? 'Internet Band Hai (Offline Mode Active)'
-              : `${pendingCount} Pending ${pendingCount === 1 ? 'Entry' : 'Entries'} Sync Ke Liye Taiyaar`}
+              ? t.offlineBannerTitle
+              : `${pendingCount} ${t.pendingSyncReadySuffix}`}
           </p>
           <p className="text-xs text-[#92400E]">
             {isOffline && pendingCount > 0
-              ? `${pendingCount} confirmed entries safely queue mein hain. Online aate hi bina duplicate ke save hongi.`
+              ? `${pendingCount} · ${t.offlineWithQueueSub}`
               : isOffline
-                ? 'Aap abhi bhi kaam jari rakh sakte hain — confirmed entries safe queue mein save hongi.'
-                : 'Network wapas aa gaya hai. Safe sync karke shared database update karein.'}
+                ? t.offlineNoQueueSub
+                : t.onlineReadyToSyncSub}
           </p>
         </div>
       </div>
@@ -50,8 +55,9 @@ export function OfflineBanner({
         disabled={isSyncing}
         className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-lg bg-[#B45309] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#92400E] whitespace-nowrap disabled:opacity-60"
       >
-        {isOffline ? 'Online Mode Karein' : isSyncing ? 'Syncing...' : 'Retry & Sync Now'}
+        {isOffline ? t.goOnlineBtn : isSyncing ? t.syncingText : t.retrySyncNowBtn}
       </button>
     </div>
   );
 }
+

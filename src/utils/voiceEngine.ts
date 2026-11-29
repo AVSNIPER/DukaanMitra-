@@ -12,6 +12,16 @@ export const GREETINGS: Record<AppLanguage, string> = {
     'नमस्ते! दुकानमित्र में आपका स्वागत है। बताइए, आज दुकान के लिए क्या करना है?',
   ENGLISH:
     'Namaste! Welcome to DukaanMitra. Tell me, how can I help with your shop today?',
+  MARATHI:
+    'नमस्कार! दुकानमित्र मध्ये तुमचे स्वागत आहे. सांगा, आज दुकानासाठी काय करायचे आहे?',
+  PUNJABI:
+    'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਦੁਕਾਨਮਿੱਤਰ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ। ਦੱਸੋ, ਅੱਜ ਦੁਕਾਨ ਲਈ ਕੀ ਕਰਨਾ ਹੈ?',
+  BHOJPURI:
+    'प्रणाम! दुकानमित्र में राउर स्वागत बा। बताईं, आज दुकान खातिर का करे के बा?',
+  TAMIL:
+    'வணக்கம்! DukaanMitra-விற்கு நல்வரவு. இன்று உங்கள் கடைக்கு என்ன உதவி வேண்டும்?',
+  TELUGU:
+    'నమస్కారం! DukaanMitra కి స్వాగతం. ఈరోజు మీ దుకాణం కోసం ఏమి చేయాలో చెప్పండి?',
 };
 
 export const NOISE_RETRY_MESSAGE = 'Maaf kijiye, thoda shor hai. Kripya dobara boliye.';

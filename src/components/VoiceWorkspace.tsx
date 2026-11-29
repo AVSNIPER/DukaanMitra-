@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AppLanguage,
   Customer,
   DisambiguationRequest,
   NavTab,
@@ -22,6 +23,7 @@ import type {
   WorkflowStage,
 } from '../types';
 import { formatInr, formatPhone } from '../utils/format';
+import { getTranslations } from '../utils/i18n';
 import { WorkflowStepper } from './WorkflowStepper';
 
 interface VoiceWorkspaceProps {
@@ -36,6 +38,7 @@ interface VoiceWorkspaceProps {
   ttsEnabled: boolean;
   isOffline: boolean;
   infoBanner: string | null;
+  language?: AppLanguage;
   onMicClick: () => void;
   onSubmitText: (text: string) => void;
   onSelectCustomer: (customer: Customer) => void;
@@ -62,6 +65,7 @@ export function VoiceWorkspace({
   ttsEnabled,
   isOffline,
   infoBanner,
+  language = 'HINGLISH',
   onMicClick,
   onSubmitText,
   onSelectCustomer,
@@ -75,6 +79,7 @@ export function VoiceWorkspace({
   onNavigateTab,
   onCloseMobile,
 }: VoiceWorkspaceProps) {
+  const t = getTranslations(language);
   const [textInput, setTextInput] = useState('');
   const [editingAmount, setEditingAmount] = useState(false);
   const [correctedValue, setCorrectedValue] = useState('');
@@ -112,19 +117,17 @@ export function VoiceWorkspace({
   const quickChips = activeDisambiguation
     ? activeDisambiguation.candidates.map((c) => `${c.locality} wale`)
     : activeConfirmation
-      ? ['Haan, save kar do', 'Nahi, 450 rupaye hai', 'Cancel karo']
-      : ['Aaj kitni sale hui?', 'Maggi stock?', 'Test Shor (Noise)'];
+      ? [t.chipConfirmSave, t.chipChangeAmount, t.chipCancel]
+      : [t.chipAskSale, t.chipAskMaggi, t.chipTestNoise];
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E3DFD5] bg-white">
       {/* Assistant Header */}
       <div className="flex items-center justify-between gap-3 bg-[#0E4D3B] px-4 py-3.5 text-white">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-bold leading-snug">DukaanMitra Assistant</h2>
+          <h2 className="truncate text-base font-bold leading-snug">{t.assistantHeaderTitle}</h2>
           <p className="truncate text-xs text-white/80">
-            {isOffline
-              ? 'Offline Mode · Safe Queue Active'
-              : 'Hindi · Hinglish · English Voice Ready'}
+            {isOffline ? t.assistantOfflineSub : t.assistantOnlineSub}
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -160,7 +163,7 @@ export function VoiceWorkspace({
       {/* 6-step workflow indicator for write operations */}
       {(activeConfirmation || activeDisambiguation || workflowStage !== 'IDLE') && (
         <div className="border-b border-[#E3DFD5] bg-[#F7F6F2] px-3 py-2">
-          <WorkflowStepper stage={workflowStage} />
+          <WorkflowStepper stage={workflowStage} language={language} />
         </div>
       )}
 
@@ -196,14 +199,14 @@ export function VoiceWorkspace({
               {/* Inline Live Rich Cards */}
               {msg.richCard?.salesSummary && (
                 <div className="mt-3 rounded-xl bg-[#E7F6EC] p-3 text-[#171C19]">
-                  <p className="text-xs font-medium text-[#157A3E]">Aaj Ki Total Sale</p>
+                  <p className="text-xs font-medium text-[#157A3E]">{t.richTodayTotalSale}</p>
                   <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums">
                     {formatInr(msg.richCard.salesSummary.totalAmount)}
                   </p>
                   <p className="mt-1 text-xs text-[#535D57] tabular-nums">
                     Cash {formatInr(msg.richCard.salesSummary.cashAmount)} · UPI{' '}
                     {formatInr(msg.richCard.salesSummary.upiAmount)} ·{' '}
-                    {msg.richCard.salesSummary.billCount} bills
+                    {msg.richCard.salesSummary.billCount} {t.billsCountSuffix}
                   </p>
                   <button
                     type="button"
@@ -213,7 +216,7 @@ export function VoiceWorkspace({
                     }}
                     className="mt-2 text-xs font-semibold text-[#0E4D3B] hover:underline"
                   >
-                    Sales Dashboard Kholen →
+                    {t.openSalesDashboardLink}
                   </button>
                 </div>
               )}
@@ -232,7 +235,7 @@ export function VoiceWorkspace({
                       {isLow && (
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-[#C42424] shrink-0">
                           <AlertTriangle className="h-3.5 w-3.5" />
-                          Kam Stock
+                          {t.lowStockBadge}
                         </span>
                       )}
                     </div>
@@ -241,10 +244,10 @@ export function VoiceWorkspace({
                         isLow ? 'text-[#C42424]' : 'text-[#0E4D3B]'
                       }`}
                     >
-                      {p.quantity} {p.unit} available
+                      {p.quantity} {p.unit} {t.availableSuffix}
                     </p>
                     <p className="mt-0.5 text-xs text-[#535D57] tabular-nums">
-                      Min Alert: {p.minThreshold} {p.unit} · Rate: {formatInr(p.pricePerUnit)}
+                      {t.minAlertLabel}: {p.minThreshold} {p.unit} · {t.rateLabel}: {formatInr(p.pricePerUnit)}
                     </p>
                     <button
                       type="button"
@@ -254,7 +257,7 @@ export function VoiceWorkspace({
                       }}
                       className="mt-2 text-xs font-semibold text-[#0E4D3B] hover:underline"
                     >
-                      Stock Register Dekhein →
+                      {t.openStockRegisterLink}
                     </button>
                   </div>
                 );
@@ -271,10 +274,10 @@ export function VoiceWorkspace({
                       </span>
                     </div>
                     <p className="mt-1 font-mono text-xl font-bold text-[#0E4D3B] tabular-nums">
-                      Total Baaki: {formatInr(c.balance)}
+                      {t.totalPendingLabel}: {formatInr(c.balance)}
                     </p>
                     <p className="mt-0.5 text-xs text-[#535D57]">
-                      {formatPhone(c.phone)} · Khata Synced
+                      {formatPhone(c.phone)} · {t.khataSyncedLabel}
                     </p>
                     <button
                       type="button"
@@ -284,7 +287,7 @@ export function VoiceWorkspace({
                       }}
                       className="mt-2 text-xs font-semibold text-[#0E4D3B] hover:underline"
                     >
-                      Khata Ledger Dekhein →
+                      {t.openKhataLedgerLink}
                     </button>
                   </div>
                 );
@@ -297,10 +300,10 @@ export function VoiceWorkspace({
         {activeDisambiguation && (
           <div className="rounded-2xl border-2 border-[#0E4D3B] bg-white p-4">
             <p className="text-sm font-bold text-[#0E4D3B]">
-              Sahi Customer Chunein (Duplicate Naam)
+              {t.disambiguateTitle}
             </p>
             <p className="mt-0.5 text-xs text-[#535D57]">
-              Locality ya mobile number dekh kar sahi customer par tap karein ya bolein:
+              {t.disambiguateSub}
             </p>
             <div className="mt-3 space-y-2">
               {activeDisambiguation.candidates.map((customer) => (
@@ -335,7 +338,7 @@ export function VoiceWorkspace({
                 onClick={onCancel}
                 className="px-3 py-1.5 text-xs font-semibold text-[#535D57] hover:text-[#171C19]"
               >
-                Cancel Karein
+                {t.cancelActionBtn}
               </button>
             </div>
           </div>
@@ -345,7 +348,7 @@ export function VoiceWorkspace({
         {activeConfirmation && (
           <div className="rounded-2xl border-2 border-[#D9581A] bg-white p-4">
             <p className="text-xs font-bold text-[#D9581A]">
-              Save Karne Se Pehle Confirm Karein
+              {t.confirmBeforeSaveTitle}
             </p>
 
             {activeConfirmation.kind === 'KHATA' && (
@@ -360,11 +363,11 @@ export function VoiceWorkspace({
                       : 'text-[#157A3E]'
                   }`}
                 >
-                  {activeConfirmation.txType === 'UDHAAR' ? 'Udhaar Add: ' : 'Payment Jama: '}
+                  {activeConfirmation.txType === 'UDHAAR' ? t.udhaarAddPrefix : t.paymentReceivedPrefix}
                   {formatInr(activeConfirmation.amount)}
                 </p>
                 <p className="text-xs text-[#535D57] tabular-nums">
-                  Abhi baaki: {formatInr(activeConfirmation.customer.balance)} → Save ke baad:{' '}
+                  {t.currentPendingLabel}: {formatInr(activeConfirmation.customer.balance)} → {t.afterSaveLabel}:{' '}
                   {formatInr(
                     activeConfirmation.txType === 'UDHAAR'
                       ? activeConfirmation.customer.balance + activeConfirmation.amount
@@ -377,7 +380,7 @@ export function VoiceWorkspace({
             {activeConfirmation.kind === 'SALE' && (
               <div className="mt-2 space-y-1">
                 <p className="text-base font-bold text-[#171C19]">
-                  Aaj Ki Sale ({activeConfirmation.paymentMode})
+                  {t.todaySaleConfirmPrefix} ({activeConfirmation.paymentMode})
                 </p>
                 <p className="font-mono text-2xl font-bold text-[#157A3E] tabular-nums">
                   {formatInr(activeConfirmation.amount)}
@@ -405,7 +408,7 @@ export function VoiceWorkspace({
                   min={1}
                   value={correctedValue}
                   onChange={(e) => setCorrectedValue(e.target.value)}
-                  placeholder="Sahi amount daalein"
+                  placeholder={t.correctAmountPlaceholder}
                   className="min-h-[44px] flex-1 rounded-xl border border-[#E3DFD5] px-3 text-sm font-mono tabular-nums focus:border-[#0E4D3B] focus:outline-none"
                 />
                 <button
@@ -419,7 +422,7 @@ export function VoiceWorkspace({
                   }}
                   className="min-h-[44px] rounded-xl bg-[#0E4D3B] px-4 text-sm font-semibold text-white hover:bg-[#083528] whitespace-nowrap"
                 >
-                  Update
+                  {t.updateBtn}
                 </button>
               </div>
             )}
@@ -430,7 +433,7 @@ export function VoiceWorkspace({
                 onClick={onCancel}
                 className="min-h-[48px] flex-1 rounded-xl border border-[#E3DFD5] bg-white px-4 text-sm font-semibold text-[#535D57] transition-colors hover:bg-[#F7F6F2] whitespace-nowrap"
               >
-                Nahi (Cancel)
+                {t.noCancelBtn}
               </button>
               <button
                 type="button"
@@ -438,7 +441,7 @@ export function VoiceWorkspace({
                 disabled={isProcessing}
                 className="min-h-[48px] flex-[1.4] rounded-xl bg-[#157A3E] px-4 text-sm font-bold text-white transition-colors hover:bg-[#116332] whitespace-nowrap disabled:opacity-60"
               >
-                Haan, Save Karein
+                {t.yesSaveBtn}
               </button>
             </div>
 
@@ -448,7 +451,7 @@ export function VoiceWorkspace({
               className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-[#0E4D3B] hover:underline"
             >
               <Edit3 className="h-3.5 w-3.5" />
-              {editingAmount ? 'Cancel Edit' : 'Galat Amount? Yahan Badlein'}
+              {editingAmount ? t.cancelEditBtn : t.wrongAmountEditLink}
             </button>
           </div>
         )}
@@ -459,7 +462,7 @@ export function VoiceWorkspace({
         <div className="flex items-center gap-2.5 border-t border-[#D9581A]/20 bg-[#FFEFE6] px-4 py-2.5 text-sm font-medium text-[#B34410]">
           <Mic className="h-4 w-4 shrink-0 animate-pulse" />
           <span className="truncate">
-            {partialTranscript ? `"${partialTranscript}"` : 'Sun raha hoon... Kripya saaf bolein'}
+            {partialTranscript ? `"${partialTranscript}"` : t.listeningBannerText}
           </span>
         </div>
       )}
@@ -471,7 +474,7 @@ export function VoiceWorkspace({
             key={chip}
             type="button"
             onClick={() => {
-              if (chip === 'Test Shor (Noise)') onSimulateNoise();
+              if (chip === t.chipTestNoise) onSimulateNoise();
               else onSubmitText(chip);
             }}
             className="min-h-[38px] flex-1 truncate rounded-lg bg-[#EFEDE7] px-2.5 py-1.5 text-xs font-semibold text-[#0E4D3B] transition-colors hover:bg-[#E3DFD5]"
@@ -492,7 +495,7 @@ export function VoiceWorkspace({
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSend();
             }}
-            placeholder="Yahan type karein (Hindi / Hinglish / English)..."
+            placeholder={t.manualInputPlaceholder}
             className="min-h-[46px] flex-1 rounded-xl border border-[#E3DFD5] bg-[#F7F6F2] px-3.5 text-sm text-[#171C19] focus:border-[#0E4D3B] focus:bg-white focus:outline-none"
           />
           <button
@@ -514,7 +517,7 @@ export function VoiceWorkspace({
           className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E3DFD5] px-3.5 text-xs font-semibold text-[#0E4D3B] transition-colors hover:bg-[#F7F6F2] whitespace-nowrap"
         >
           <Keyboard className="h-4 w-4" />
-          {showManualInput ? 'Hide Type' : 'Type'}
+          {showManualInput ? t.hideTypeBtn : t.typeBtn}
         </button>
 
         <button
@@ -527,9 +530,10 @@ export function VoiceWorkspace({
           }`}
         >
           {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-          {isListening ? 'Stop Listening' : 'Bolein (Speak)'}
+          {isListening ? t.stopListeningBtn : t.speakActionBtn}
         </button>
       </div>
     </div>
   );
 }
+

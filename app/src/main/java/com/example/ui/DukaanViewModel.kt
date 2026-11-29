@@ -33,10 +33,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class AppLanguage(val label: String, val localeTag: String) {
-  HINGLISH("Hinglish", "en-IN"),
   HINDI("हिंदी", "hi-IN"),
   ENGLISH("English", "en-IN"),
+  HINGLISH("Hinglish", "en-IN"),
+  MARATHI("मराठी", "mr-IN"),
+  PUNJABI("ਪੰਜਾਬੀ", "pa-IN"),
+  BHOJPURI("भोजपुरी", "hi-IN"),
+  TAMIL("தமிழ்", "ta-IN"),
+  TELUGU("తెలుగు", "te-IN"),
 }
+
 
 data class VoiceUiState(
   val isAssistantOpen: Boolean = false,

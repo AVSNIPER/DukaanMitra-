@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Edit3, Mic, Plus, Search, X } from 'lucide-react';
-import type { Product } from '../types';
+import type { AppLanguage, Product } from '../types';
 import { formatInr } from '../utils/format';
+import { getTranslations, type UiTranslations } from '../utils/i18n';
 
 interface InventoryModuleProps {
   products: Product[];
+  language?: AppLanguage;
   onAddProduct: (payload: {
     name: string;
     hindiAliases: string;
@@ -24,10 +26,12 @@ interface InventoryModuleProps {
 
 export function InventoryModule({
   products,
+  language = 'HINGLISH',
   onAddProduct,
   onUpdateStock,
   onVoiceStockSearch,
 }: InventoryModuleProps) {
+  const t = getTranslations(language);
   const [search, setSearch] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
@@ -61,9 +65,9 @@ export function InventoryModule({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[#171C19]">Dukaan Stock Register</h1>
+          <h1 className="text-2xl font-bold text-[#171C19]">{t.stockTitle}</h1>
           <p className="text-sm text-[#535D57] tabular-nums">
-            {products.length} Products · Kul Stock Value: {formatInr(totalValue)}
+            {products.length} {t.productsCountLabel} · {t.totalStockValueLabel}: {formatInr(totalValue)}
           </p>
         </div>
         <button
@@ -72,7 +76,7 @@ export function InventoryModule({
           className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#0E4D3B] px-4 text-sm font-semibold text-white hover:bg-[#083528] whitespace-nowrap"
         >
           <Plus className="h-4 w-4" />
-          Naya Product Add Karein
+          {t.addNewProductBtn}
         </button>
       </div>
 
@@ -87,7 +91,7 @@ export function InventoryModule({
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#C42424]" />
             <div className="min-w-0">
               <p className="text-sm font-bold text-[#C42424]">
-                {lowStockItems.length} Items Kam Stock Mein Hain (Low Stock Alert)
+                {lowStockItems.length} {t.lowStockAlertBannerSuffix}
               </p>
               <p className="truncate text-xs text-[#171C19]">
                 {lowStockItems
@@ -98,7 +102,7 @@ export function InventoryModule({
             </div>
           </div>
           <span className="shrink-0 text-xs font-bold text-[#C42424] whitespace-nowrap">
-            {lowOnly ? 'Sabhi Dekhein' : 'Filter Karein'}
+            {lowOnly ? t.showAllItemsLink : t.filterLowStockLink}
           </span>
         </button>
       )}
@@ -112,7 +116,7 @@ export function InventoryModule({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Maggi, Atta, Oil, Salt khojein..."
+              placeholder={t.stockSearchPlaceholder}
               className="min-h-[46px] w-full rounded-xl border border-[#E3DFD5] bg-white pl-10 pr-4 text-sm text-[#171C19] focus:border-[#0E4D3B] focus:outline-none"
             />
           </div>
@@ -120,7 +124,7 @@ export function InventoryModule({
             type="button"
             onClick={onVoiceStockSearch}
             aria-label="Voice stock search"
-            title="Voice se stock puchein"
+            title="Voice stock search"
             className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl bg-[#D9581A] text-white hover:bg-[#B34410]"
           >
             <Mic className="h-5 w-5" />
@@ -135,7 +139,7 @@ export function InventoryModule({
               !lowOnly ? 'bg-white text-[#0E4D3B] shadow-xs' : 'text-[#535D57]'
             }`}
           >
-            Sabhi Items ({products.length})
+            {t.allItemsTabPrefix} ({products.length})
           </button>
           <button
             type="button"
@@ -144,7 +148,7 @@ export function InventoryModule({
               lowOnly ? 'bg-white text-[#C42424] shadow-xs' : 'text-[#535D57]'
             }`}
           >
-            Kam Stock ({lowStockItems.length})
+            {t.lowStockTabPrefix} ({lowStockItems.length})
           </button>
         </div>
       </div>
@@ -175,7 +179,7 @@ export function InventoryModule({
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold text-[#171C19]">{product.name}</p>
                   <p className="mt-0.5 text-xs text-[#535D57]">
-                    {product.category} · Rate {formatInr(product.pricePerUnit)} · Min{' '}
+                    {product.category} · {t.rateLabel} {formatInr(product.pricePerUnit)} · {t.minAlertLabel}{' '}
                     {product.minThreshold} {product.unit}
                   </p>
                 </div>
@@ -190,10 +194,10 @@ export function InventoryModule({
                   {isLow ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C42424]">
                       <AlertTriangle className="h-3 w-3" />
-                      Kam Stock
+                      {t.lowStockBadge}
                     </span>
                   ) : (
-                    <span className="text-[11px] font-medium text-[#157A3E]">Stock OK</span>
+                    <span className="text-[11px] font-medium text-[#157A3E]">{t.stockOkBadge}</span>
                   )}
                 </div>
               </div>
@@ -209,7 +213,7 @@ export function InventoryModule({
                 <span className="text-[#7B857F]">{product.skuCode}</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-[#0E4D3B]">
                   <Edit3 className="h-3.5 w-3.5" />
-                  Update Stock / Limit
+                  {t.updateStockLimitLink}
                 </span>
               </div>
             </button>
@@ -219,6 +223,7 @@ export function InventoryModule({
 
       {showAdd && (
         <AddProductModal
+          t={t}
           onClose={() => setShowAdd(false)}
           onSubmit={async (payload) => {
             const res = await onAddProduct(payload);
@@ -231,6 +236,7 @@ export function InventoryModule({
       {editing && (
         <UpdateStockModal
           product={editing}
+          t={t}
           onClose={() => setEditing(null)}
           onConfirm={async (qty, minThreshold) => {
             await onUpdateStock({ productId: editing.id, quantity: qty, minThreshold });
@@ -243,9 +249,11 @@ export function InventoryModule({
 }
 
 function AddProductModal({
+  t,
   onClose,
   onSubmit,
 }: {
+  t: UiTranslations;
   onClose: () => void;
   onSubmit: (payload: {
     name: string;
@@ -274,7 +282,7 @@ function AddProductModal({
     >
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-[#171C19]">Naya Product Add Karein</h3>
+          <h3 className="text-lg font-bold text-[#171C19]">{t.addNewProductBtn}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -350,7 +358,7 @@ function AddProductModal({
             onClick={onClose}
             className="min-h-[44px] rounded-xl border border-[#E3DFD5] px-4 text-sm font-semibold text-[#535D57]"
           >
-            Cancel
+            {t.cancelActionBtn}
           </button>
           <button
             type="button"
@@ -368,7 +376,7 @@ function AddProductModal({
             }}
             className="min-h-[44px] rounded-xl bg-[#0E4D3B] px-5 text-sm font-bold text-white hover:bg-[#083528]"
           >
-            Save Product
+            {t.saveProductBtn}
           </button>
         </div>
       </div>
@@ -378,10 +386,12 @@ function AddProductModal({
 
 function UpdateStockModal({
   product,
+  t,
   onClose,
   onConfirm,
 }: {
   product: Product;
+  t: UiTranslations;
   onClose: () => void;
   onConfirm: (qty: number, minThreshold: number) => Promise<void>;
 }) {
@@ -400,13 +410,13 @@ function UpdateStockModal({
     >
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <h3 className="text-lg font-bold text-[#171C19]">
-          {stepConfirm ? 'Stock Update Confirm Karein' : product.name}
+          {stepConfirm ? t.confirmBeforeSaveTitle : product.name}
         </h3>
 
         {!stepConfirm ? (
           <div className="mt-3 space-y-3">
             <p className="text-xs text-[#535D57]">
-              Abhi stock: {product.quantity} {product.unit}
+              {product.quantity} {product.unit} {t.availableSuffix}
             </p>
             <div className="grid grid-cols-4 gap-2">
               {[-5, -1, +5, +10].map((d) => (
@@ -422,7 +432,7 @@ function UpdateStockModal({
             </div>
             <div>
               <label className="text-xs font-medium text-[#535D57]">
-                Nayi Quantity ({product.unit})
+                {t.newQuantityLabel} ({product.unit})
               </label>
               <input
                 type="number"
@@ -434,7 +444,7 @@ function UpdateStockModal({
             </div>
             <div>
               <label className="text-xs font-medium text-[#535D57]">
-                Minimum Low-Stock Alert Limit
+                {t.minAlertLimitLabel}
               </label>
               <input
                 type="number"
@@ -448,16 +458,15 @@ function UpdateStockModal({
         ) : (
           <div className="mt-3 space-y-2 rounded-xl bg-[#F7F6F2] p-4 text-sm">
             <p className="text-[#171C19]">
-              <strong>{product.name}</strong> ka stock{' '}
+              <strong>{product.name}</strong>:{' '}
               <span className="font-mono font-bold">
                 {product.quantity} → {parsedQty} {product.unit}
               </span>{' '}
-              aur min alert <span className="font-mono font-bold">{parsedMin}</span> set karna hai?
+              ({t.minAlertLabel}: <span className="font-mono font-bold">{parsedMin}</span>)
             </p>
             {parsedQty <= parsedMin && (
               <p className="text-xs font-semibold text-[#C42424]">
-                Kam Stock Warning active rahegi kyunki quantity limit ({parsedMin}) se kam ya barabar
-                hai.
+                {t.lowStockBadge}: {parsedQty} &le; {parsedMin}
               </p>
             )}
           </div>
@@ -469,7 +478,7 @@ function UpdateStockModal({
             onClick={() => (stepConfirm ? setStepConfirm(false) : onClose())}
             className="min-h-[44px] rounded-xl border border-[#E3DFD5] px-4 text-sm font-semibold text-[#535D57]"
           >
-            {stepConfirm ? 'Back' : 'Cancel'}
+            {stepConfirm ? t.backBtn : t.cancelActionBtn}
           </button>
           {!stepConfirm ? (
             <button
@@ -477,7 +486,7 @@ function UpdateStockModal({
               onClick={() => setStepConfirm(true)}
               className="min-h-[44px] rounded-xl bg-[#D9581A] px-5 text-sm font-bold text-white hover:bg-[#B34410]"
             >
-              Verify Update
+              {t.verifyUpdateBtn}
             </button>
           ) : (
             <button
@@ -485,7 +494,7 @@ function UpdateStockModal({
               onClick={() => onConfirm(parsedQty, parsedMin)}
               className="min-h-[44px] rounded-xl bg-[#157A3E] px-5 text-sm font-bold text-white hover:bg-[#116332]"
             >
-              Haan, Save Karein
+              {t.yesSaveBtn}
             </button>
           )}
         </div>
@@ -493,3 +502,4 @@ function UpdateStockModal({
     </div>
   );
 }
+

@@ -1,4 +1,13 @@
-export type AppLanguage = 'HINGLISH' | 'HINDI' | 'ENGLISH';
+export type AppLanguage =
+  | 'HINGLISH'
+  | 'HINDI'
+  | 'ENGLISH'
+  | 'MARATHI'
+  | 'PUNJABI'
+  | 'BHOJPURI'
+  | 'TAMIL'
+  | 'TELUGU';
+
 
 export type NavTab = 'home' | 'khata' | 'stock' | 'sales';
 
@@ -22,6 +31,14 @@ export interface Customer {
   updatedAt: number;
 }
 
+export interface KhataPurchasedItem {
+  name: string;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
+  totalPrice: number;
+}
+
 export interface KhataTransaction {
   id: number;
   operationUuid: string;
@@ -29,6 +46,7 @@ export interface KhataTransaction {
   type: 'UDHAAR' | 'PAYMENT';
   amount: number;
   note: string;
+  items?: KhataPurchasedItem[];
   source: 'VOICE' | 'CALL' | 'MANUAL';
   confirmationStatus: 'CONFIRMED';
   balanceAfter: number;

@@ -21,6 +21,14 @@ interface Customer {
   updatedAt: number;
 }
 
+interface KhataPurchasedItem {
+  name: string;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
+  totalPrice: number;
+}
+
 interface KhataTransaction {
   id: number;
   operationUuid: string;
@@ -28,6 +36,7 @@ interface KhataTransaction {
   type: 'UDHAAR' | 'PAYMENT';
   amount: number;
   note: string;
+  items?: KhataPurchasedItem[];
   source: 'VOICE' | 'CALL' | 'MANUAL';
   confirmationStatus: 'CONFIRMED';
   balanceAfter: number;
@@ -651,10 +660,12 @@ function executeKhataTransaction(params: {
   type: 'UDHAAR' | 'PAYMENT';
   amount: number;
   note?: string;
+  items?: KhataPurchasedItem[];
+  timestamp?: number;
   source?: 'VOICE' | 'CALL' | 'MANUAL';
   operationUuid?: string;
 }) {
-  const { customerId, type, amount, note, source = 'VOICE' } = params;
+  const { customerId, type, amount, note, items, source = 'VOICE' } = params;
   const opUuid = params.operationUuid || crypto.randomUUID();
 
   if (!Number.isFinite(amount) || amount <= 0 || amount > 500000) {
@@ -680,8 +691,32 @@ function executeKhataTransaction(params: {
   const updatedBalance =
     type === 'UDHAAR' ? customer.balance + amount : Math.max(0, customer.balance - amount);
   const now = Date.now();
+  const txTimestamp =
+    typeof params.timestamp === 'number' && Number.isFinite(params.timestamp) && params.timestamp > 0
+      ? params.timestamp
+      : now;
   customer.balance = updatedBalance;
   customer.updatedAt = now;
+
+  const cleanItems = Array.isArray(items)
+    ? items
+        .filter((it) => it && typeof it.name === 'string' && it.name.trim().length > 0)
+        .map((it) => {
+          const qty = Math.max(1, Number(it.quantity) || 1);
+          const unitPrice = Math.max(0, Number(it.unitPrice) || 0);
+          const totalPrice =
+            typeof it.totalPrice === 'number' && it.totalPrice > 0
+              ? it.totalPrice
+              : Math.round(qty * unitPrice);
+          return {
+            name: it.name.trim(),
+            quantity: qty,
+            unit: String(it.unit || 'pcs').trim(),
+            unitPrice,
+            totalPrice,
+          };
+        })
+    : undefined;
 
   db.transactions.push({
     id: db.nextTxId++,
@@ -690,10 +725,11 @@ function executeKhataTransaction(params: {
     type,
     amount,
     note: note?.trim() || (type === 'UDHAAR' ? 'Kirana udhaar' : 'Payment received'),
+    ...(cleanItems && cleanItems.length > 0 ? { items: cleanItems } : {}),
     source,
     confirmationStatus: 'CONFIRMED',
     balanceAfter: updatedBalance,
-    timestamp: now,
+    timestamp: txTimestamp,
   });
 
   saveDatabase(db);
@@ -953,6 +989,8 @@ async function startServer() {
       type: req.body?.type === 'PAYMENT' ? 'PAYMENT' : 'UDHAAR',
       amount: Number(req.body?.amount),
       note: req.body?.note,
+      items: Array.isArray(req.body?.items) ? req.body.items : undefined,
+      timestamp: req.body?.timestamp ? Number(req.body.timestamp) : undefined,
       source: req.body?.source || 'VOICE',
       operationUuid: req.body?.operationUuid,
     });
@@ -1050,6 +1088,8 @@ async function startServer() {
           type: op.operationType === 'RECORD_PAYMENT' ? 'PAYMENT' : 'UDHAAR',
           amount: Number(op.payload?.amount),
           note: op.payload?.note,
+          items: Array.isArray(op.payload?.items) ? op.payload.items : undefined,
+          timestamp: op.payload?.timestamp ? Number(op.payload.timestamp) : undefined,
           source: op.payload?.source || 'VOICE',
           operationUuid: op.operationUuid,
         });

@@ -1,6 +1,6 @@
 {
   "nextCustomerId": 12,
-  "nextTxId": 15,
+  "nextTxId": 16,
   "nextProductId": 11,
   "nextSaleId": 18,
   "customers": [
@@ -20,19 +20,9 @@
       "name": "Rahul Sharma",
       "locality": "Station Road",
       "phone": "9823456781",
-      "balance": 850,
+      "balance": 1185,
       "createdAt": 1794371410621,
-      "updatedAt": 1795927015123
-    },
-    {
-      "id": 3,
-      "customerCode": "CUST-103",
-      "name": "Priya Verma",
-      "locality": "Shastri Nagar",
-      "phone": "9811223344",
-      "balance": 1450,
-      "createdAt": 1793766610621,
-      "updatedAt": 1795840210621
+      "updatedAt": 1795931505034
     },
     {
       "id": 4,
@@ -141,18 +131,6 @@
       "confirmationStatus": "CONFIRMED",
       "balanceAfter": 350,
       "timestamp": 1795667410621
-    },
-    {
-      "id": 4,
-      "operationUuid": "seed-tx-4",
-      "customerId": 3,
-      "type": "UDHAAR",
-      "amount": 1450,
-      "note": "Monthly kirana rashan",
-      "source": "MANUAL",
-      "confirmationStatus": "CONFIRMED",
-      "balanceAfter": 1450,
-      "timestamp": 1795840210621
     },
     {
       "id": 5,
@@ -273,6 +251,34 @@
       "confirmationStatus": "CONFIRMED",
       "balanceAfter": 500,
       "timestamp": 1795928228920
+    },
+    {
+      "id": 15,
+      "operationUuid": "feb8dbc1-5552-4bb0-babd-cc433ece16c2",
+      "customerId": 2,
+      "type": "UDHAAR",
+      "amount": 335,
+      "note": "Aashirvaad Atta (₹245), Cheeni 1kg (2 pcs × ₹45 = ₹90)",
+      "items": [
+        {
+          "name": "Aashirvaad Atta",
+          "quantity": 1,
+          "unit": "bags",
+          "unitPrice": 245,
+          "totalPrice": 245
+        },
+        {
+          "name": "Cheeni 1kg",
+          "quantity": 2,
+          "unit": "pcs",
+          "unitPrice": 45,
+          "totalPrice": 90
+        }
+      ],
+      "source": "MANUAL",
+      "confirmationStatus": "CONFIRMED",
+      "balanceAfter": 1185,
+      "timestamp": 1795931500000
     }
   ],
   "products": [
