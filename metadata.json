@@ -1,0 +1,6 @@
+{
+  "name": "DukaanMitra",
+  "description": "Voice-first AI business partner for Indian kirana store owners — manage digital khata, customers, inventory, and daily sales in Hindi, English, and Hinglish.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
