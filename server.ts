@@ -929,6 +929,24 @@ async function startServer() {
     res.json({ customer, snapshot: buildDashboardSnapshot(db) });
   });
 
+  app.delete('/api/customers/:id', (req: Request, res: Response) => {
+    const customerId = Number(req.params.id);
+    const index = db.customers.findIndex((c) => c.id === customerId);
+    if (index === -1) {
+      res.status(404).json({ error: 'Customer database mein nahi mila.' });
+      return;
+    }
+
+    const [deletedCustomer] = db.customers.splice(index, 1);
+    db.transactions = db.transactions.filter((t) => t.customerId !== customerId);
+
+    saveDatabase(db);
+    res.json({
+      deletedCustomer,
+      snapshot: buildDashboardSnapshot(db),
+    });
+  });
+
   app.post('/api/khata/transaction', (req: Request, res: Response) => {
     const result = executeKhataTransaction({
       customerId: Number(req.body?.customerId),

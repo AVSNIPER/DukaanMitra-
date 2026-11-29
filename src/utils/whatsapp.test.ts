@@ -12,15 +12,16 @@ test('normalizeIndianWhatsAppPhone normalizes 10-digit, leading-zero, and +91 nu
   assert.equal(normalizeIndianWhatsAppPhone('+91 98112-34567'), '919811234567');
 });
 
-test('buildKhataShareMessage generates payment reminder for positive balance', () => {
+test('buildKhataShareMessage generates payment reminder for positive balance with Amit Kushwaha store name', () => {
   const msg = buildKhataShareMessage(
     { name: 'Rahul Sharma', locality: 'Gandhi Road', balance: 700 },
     [],
     'REMINDER'
   );
   assert.match(msg, /Namaste Rahul Sharma ji \(Gandhi Road\),/);
+  assert.match(msg, /Amit Kushwaha/);
   assert.match(msg, /₹700/);
-  assert.match(msg, /sharmakirana@upi/);
+  assert.match(msg, /amitkushwaha@upi/);
 });
 
 test('buildKhataShareMessage falls back to clear balance summary when balance is zero', () => {
@@ -58,7 +59,7 @@ test('buildKhataShareMessage includes at most 3 recent transactions in balance s
   assert.match(msg, /Tx 2/);
   assert.match(msg, /Tx 3/);
   assert.doesNotMatch(msg, /Tx 4/);
-  assert.match(msg, /UPI: sharmakirana@upi/);
+  assert.match(msg, /UPI: amitkushwaha@upi/);
 });
 
 test('buildWhatsAppShareUrl creates valid wa.me URL with encoded text', () => {

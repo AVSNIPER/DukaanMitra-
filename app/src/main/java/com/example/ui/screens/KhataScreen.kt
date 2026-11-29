@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Search
@@ -402,6 +403,7 @@ private fun CustomerDetailView(
   var txDialogType by remember { mutableStateOf<String?>(null) } // "UDHAAR" or "PAYMENT"
   var showReminderDialog by remember { mutableStateOf(false) }
   var showEditDialog by remember { mutableStateOf(false) }
+  var showDeleteDialog by remember { mutableStateOf(false) }
 
   val currentCustomer = customer
   if (currentCustomer == null) {
@@ -441,20 +443,29 @@ private fun CustomerDetailView(
           color = Color.White.copy(alpha = 0.85f),
         )
       }
-      OutlinedButton(
-        onClick = { showEditDialog = true },
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.height(38.dp),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.Edit,
-          contentDescription = "Edit Customer Details",
-          modifier = Modifier.size(16.dp),
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text("Edit Details", style = MaterialTheme.typography.labelMedium)
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(
+          onClick = { showEditDialog = true },
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
+          colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier.height(38.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Edit,
+            contentDescription = "Edit Customer Details",
+            modifier = Modifier.size(16.dp),
+          )
+          Spacer(modifier = Modifier.width(4.dp))
+          Text("Edit", style = MaterialTheme.typography.labelMedium)
+        }
+        IconButton(onClick = { showDeleteDialog = true }) {
+          Icon(
+            imageVector = Icons.Rounded.Delete,
+            contentDescription = "Delete Customer",
+            tint = Color.White,
+          )
+        }
       }
     }
 
@@ -588,6 +599,36 @@ private fun CustomerDetailView(
             .onSuccess { showEditDialog = false }
             .onFailure { onError(it.message ?: "Customer details update nahi ho sake.") }
         }
+      },
+    )
+  }
+
+  if (showDeleteDialog) {
+    AlertDialog(
+      onDismissRequest = { showDeleteDialog = false },
+      title = { Text("Customer Khata Delete Karein?", color = SemanticRed) },
+      text = {
+        Text(
+          "Kya aap sach mein ${currentCustomer.name} (${currentCustomer.locality}) ka naam aur khata record delete karna chahte hain? Current balance: ${formatInr(currentCustomer.balance)}"
+        )
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            viewModel.deleteCustomer(currentCustomer.id) { res ->
+              if (res.isSuccess) {
+                showDeleteDialog = false
+                onBack()
+              }
+            }
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = SemanticRed),
+        ) {
+          Text("Haan, Delete Karein")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
       },
     )
   }
@@ -902,20 +943,20 @@ private fun PaymentReminderPreviewDialog(
 
   val previewMessage =
     if (messageType == "REMINDER" && customer.balance > 0) {
-      "Namaste ${customer.name} ji,\n" +
-        "Sharma Kirana Store (${customer.locality}) se aapka kul udhaar baaki ${formatInr(customer.balance)} hai.\n" +
-        "Kripya suvidha anusar Cash ya UPI (sharmakirana@upi) par jama kar dein.\n" +
-        "Dhanyawad! — DukaanMitra Khata"
+      "Namaste ${customer.name} ji (${customer.locality}),\n" +
+        "Amit Kushwaha Kirana Store (Amit Kushwaha) se aapka kul udhaar baaki ${formatInr(customer.balance)} hai.\n" +
+        "Kripya suvidha anusar Cash ya UPI (amitkushwaha@upi) par jama kar dein.\n" +
+        "Dhanyawad! — Amit Kushwaha · DukaanMitra Khata"
     } else {
       val balText = if (customer.balance > 0) formatInr(customer.balance) else "₹0 (Hisab Clear)"
       val txBlock = if (recentLines.isNotBlank()) "\nHaal ke Len-Den:\n$recentLines\n" else "\n"
-      val upiLine = if (customer.balance > 0) "UPI: sharmakirana@upi\n" else ""
-      "Namaste ${customer.name} ji,\n" +
-        "Sharma Kirana Store (${customer.locality}) — Aapka Khata Balance Summary:\n" +
+      val upiLine = if (customer.balance > 0) "UPI: amitkushwaha@upi\n" else ""
+      "Namaste ${customer.name} ji (${customer.locality}),\n" +
+        "Amit Kushwaha Kirana Store (Amit Kushwaha) — Aapka Khata Balance Summary:\n" +
         "Kul Baaki Balance: $balText\n" +
         txBlock +
         upiLine +
-        "Dhanyawad! — DukaanMitra Khata"
+        "Dhanyawad! — Amit Kushwaha · DukaanMitra Khata"
     }
 
   AlertDialog(

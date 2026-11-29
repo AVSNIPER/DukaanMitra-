@@ -1020,6 +1020,31 @@ export default function App() {
     }
   };
 
+  const handleDeleteCustomer = async (customerId: number) => {
+    if (isOffline) {
+      showToast('Customer delete karne ke liye Online Mode chalu karein.');
+      return { ok: false, error: 'Offline mode active hai.' };
+    }
+    try {
+      const res = await fetch(`/api/customers/${customerId}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Customer delete nahi ho saka.' };
+      }
+      if (data.snapshot) setSnapshot(data.snapshot);
+      const removedName = data.deletedCustomer?.name ?? 'Customer';
+      const removedLocality = data.deletedCustomer?.locality
+        ? ` (${data.deletedCustomer.locality})`
+        : '';
+      showToast(`${removedName}${removedLocality} ka khata delete kar diya gaya.`);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Server se connect nahi ho saka. Kripya dobara koshish karein.' };
+    }
+  };
+
   const handleManualKhataTx = async (payload: {
     customerId: number;
     type: 'UDHAAR' | 'PAYMENT';
@@ -1204,8 +1229,9 @@ export default function App() {
         {/* Workspace Utility Toolbar (Language Switch + Offline Test Switch) */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[#535D57]">
-            <strong className="font-semibold text-[#171C19]">Sharma Kirana Store</strong> · Your
-            Shop, Your Language, Your AI Business Partner
+            Registered Dukaan:{' '}
+            <strong className="font-bold text-[#171C19]">Amit Kushwaha</strong> (Amit Kushwaha
+            Kirana Store) · Your Shop, Your Language, Your AI Business Partner
           </p>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1495,6 +1521,7 @@ export default function App() {
             todayPayments={snapshot.todayPayments}
             onAddCustomer={handleAddCustomer}
             onUpdateCustomer={handleUpdateCustomer}
+            onDeleteCustomer={handleDeleteCustomer}
             onRecordKhataTx={handleManualKhataTx}
             onNotify={showToast}
           />

@@ -147,7 +147,7 @@ fun HomeVoiceScreen(
             color = ForestTeal,
           )
           Text(
-            text = "Sharma Kirana Store · Aapka AI Partner",
+            text = "Registered Dukaan: Amit Kushwaha · Aapka AI Partner",
             style = MaterialTheme.typography.bodyMedium,
             color = InkSecondary,
           )

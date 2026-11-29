@@ -3,6 +3,10 @@ import { formatInr, formatTimestamp } from './format';
 
 export type KhataShareMessageType = 'REMINDER' | 'SUMMARY';
 
+export const REGISTERED_SHOP_OWNER = 'Amit Kushwaha';
+export const REGISTERED_STORE_NAME = 'Amit Kushwaha Kirana Store';
+export const REGISTERED_UPI_ID = 'amitkushwaha@upi';
+
 export function normalizeIndianWhatsAppPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.length === 10) {
@@ -18,8 +22,8 @@ export function buildKhataShareMessage(
   customer: Pick<Customer, 'name' | 'locality' | 'balance'>,
   transactions: Pick<KhataTransaction, 'type' | 'amount' | 'note' | 'timestamp'>[],
   messageType: KhataShareMessageType,
-  storeName = 'Sharma Kirana Store',
-  upiId = 'sharmakirana@upi'
+  storeName = REGISTERED_STORE_NAME,
+  upiId = REGISTERED_UPI_ID
 ): string {
   const effectiveType: KhataShareMessageType =
     messageType === 'REMINDER' && customer.balance > 0 ? 'REMINDER' : 'SUMMARY';
@@ -27,9 +31,9 @@ export function buildKhataShareMessage(
   if (effectiveType === 'REMINDER') {
     return (
       `Namaste ${customer.name} ji (${customer.locality}),\n` +
-      `${storeName} se aapka kul udhaar baaki ${formatInr(customer.balance)} hai.\n` +
+      `${storeName} (${REGISTERED_SHOP_OWNER}) se aapka kul udhaar baaki ${formatInr(customer.balance)} hai.\n` +
       `Kripya suvidha anusar Cash ya UPI (${upiId}) par jama kar dein.\n` +
-      `Dhanyawad! — DukaanMitra Khata`
+      `Dhanyawad! — ${REGISTERED_SHOP_OWNER} · DukaanMitra Khata`
     );
   }
 
@@ -48,11 +52,11 @@ export function buildKhataShareMessage(
 
   return (
     `Namaste ${customer.name} ji (${customer.locality}),\n` +
-    `${storeName} — Aapka Khata Balance Summary:\n` +
+    `${storeName} (${REGISTERED_SHOP_OWNER}) — Aapka Khata Balance Summary:\n` +
     `Kul Baaki Balance: ${balanceLine}\n` +
     (recentLines ? `\nHaal ke Len-Den:\n${recentLines}\n` : '\n') +
     (customer.balance > 0 ? `UPI: ${upiId}\n` : '') +
-    `Dhanyawad! — DukaanMitra Khata`
+    `Dhanyawad! — ${REGISTERED_SHOP_OWNER} · DukaanMitra Khata`
   );
 }
 

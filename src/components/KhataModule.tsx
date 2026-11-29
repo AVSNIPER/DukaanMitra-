@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ interface KhataModuleProps {
     locality: string;
     phone: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteCustomer: (customerId: number) => Promise<{ ok: boolean; error?: string }>;
   onRecordKhataTx: (payload: {
     customerId: number;
     type: 'UDHAAR' | 'PAYMENT';
@@ -53,6 +55,7 @@ export function KhataModule({
   todayPayments,
   onAddCustomer,
   onUpdateCustomer,
+  onDeleteCustomer,
   onRecordKhataTx,
   onNotify,
 }: KhataModuleProps) {
@@ -61,6 +64,7 @@ export function KhataModule({
   const [filter, setFilter] = useState<'all' | 'due' | 'clear'>('all');
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
   const [txModal, setTxModal] = useState<{ customer: Customer; type: 'UDHAAR' | 'PAYMENT' } | null>(
     null
   );
@@ -133,6 +137,14 @@ export function KhataModule({
             >
               <Pencil className="h-4 w-4" />
               Edit Details
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeletingCustomer(selectedCustomer)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-red-300/40 bg-[#C42424] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#A61C1C] whitespace-nowrap"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete Customer
             </button>
             <button
               type="button"
@@ -255,12 +267,32 @@ export function KhataModule({
             customer={editingCustomer}
             existingCustomers={customers}
             onClose={() => setEditingCustomer(null)}
+            onRequestDelete={() => {
+              const target = editingCustomer;
+              setEditingCustomer(null);
+              setDeletingCustomer(target);
+            }}
             onSubmit={async (payload) => {
               const res = await onUpdateCustomer({
                 id: editingCustomer.id,
                 ...payload,
               });
               if (res.ok) setEditingCustomer(null);
+              return res;
+            }}
+          />
+        )}
+
+        {deletingCustomer && (
+          <DeleteCustomerModal
+            customer={deletingCustomer}
+            onClose={() => setDeletingCustomer(null)}
+            onConfirmDelete={async () => {
+              const res = await onDeleteCustomer(deletingCustomer.id);
+              if (res.ok) {
+                setDeletingCustomer(null);
+                setSelectedId(null);
+              }
               return res;
             }}
           />
@@ -532,11 +564,13 @@ function EditCustomerModal({
   customer,
   existingCustomers,
   onClose,
+  onRequestDelete,
   onSubmit,
 }: {
   customer: Customer;
   existingCustomers: Customer[];
   onClose: () => void;
+  onRequestDelete: () => void;
   onSubmit: (payload: {
     name: string;
     locality: string;
@@ -652,6 +686,97 @@ function EditCustomerModal({
           {error && <p className="text-xs font-medium text-[#C42424]">{error}</p>}
         </div>
 
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5">
+          <button
+            type="button"
+            onClick={onRequestDelete}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#C42424]/30 bg-[#FDECEC] px-3.5 text-xs font-semibold text-[#C42424] hover:bg-[#FACACA]"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete Customer
+          </button>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] rounded-xl border border-[#E3DFD5] px-4 text-sm font-semibold text-[#535D57]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="min-h-[44px] rounded-xl bg-[#0E4D3B] px-5 text-sm font-bold text-white hover:bg-[#083528] disabled:opacity-60"
+            >
+              {saving ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DeleteCustomerModal({
+  customer,
+  onClose,
+  onConfirmDelete,
+}: {
+  customer: Customer;
+  onClose: () => void;
+  onConfirmDelete: () => Promise<{ ok: boolean; error?: string }>;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleConfirm = async () => {
+    setError(null);
+    setDeleting(true);
+    try {
+      const res = await onConfirmDelete();
+      if (!res.ok) setError(res.error || 'Customer delete nahi ho saka.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Delete Customer"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    >
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-bold text-[#C42424]">Customer Khata Delete Karein?</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close delete modal"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#535D57] hover:bg-[#F7F6F2]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-3 space-y-2.5 rounded-xl bg-[#FDECEC] p-4 text-sm text-[#171C19]">
+          <p>
+            Kya aap sach mein{' '}
+            <strong>
+              {customer.name} ({customer.locality})
+            </strong>{' '}
+            ka naam aur khata record delete karna chahte hain?
+          </p>
+          <p className="font-mono text-xs font-semibold text-[#C42424]">
+            Phone: {formatPhone(customer.phone)} · Current Balance: {formatInr(customer.balance)}
+          </p>
+        </div>
+
+        {error && <p className="mt-3 text-xs font-medium text-[#C42424]">{error}</p>}
+
         <div className="mt-5 flex justify-end gap-2.5">
           <button
             type="button"
@@ -662,11 +787,12 @@ function EditCustomerModal({
           </button>
           <button
             type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="min-h-[44px] rounded-xl bg-[#0E4D3B] px-5 text-sm font-bold text-white hover:bg-[#083528] disabled:opacity-60"
+            disabled={deleting}
+            onClick={handleConfirm}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#C42424] px-5 text-sm font-bold text-white hover:bg-[#A61C1C] disabled:opacity-60"
           >
-            {saving ? 'Saving...' : 'Save Changes'}
+            <Trash2 className="h-4 w-4" />
+            {deleting ? 'Deleting...' : 'Haan, Delete Karein'}
           </button>
         </div>
       </div>

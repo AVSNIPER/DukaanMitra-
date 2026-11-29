@@ -490,6 +490,19 @@ class DukaanViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  fun deleteCustomer(
+    customerId: Long,
+    onResult: (Result<CustomerEntity>) -> Unit,
+  ) {
+    viewModelScope.launch {
+      val result = repository.deleteCustomer(customerId)
+      result
+        .onSuccess { showSnackbar("${it.name} (${it.locality}) ka khata delete kar diya gaya.") }
+        .onFailure { showSnackbar(it.message ?: "Customer delete nahi ho saka.") }
+      onResult(result)
+    }
+  }
+
   fun recordManualKhataTx(
     customerId: Long,
     type: String,

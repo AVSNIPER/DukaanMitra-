@@ -43,6 +43,9 @@ interface CustomerDao {
 
   @Query("UPDATE customers SET balance = :newBalance, updatedAt = :updatedAt WHERE id = :customerId")
   suspend fun updateBalance(customerId: Long, newBalance: Double, updatedAt: Long)
+
+  @Query("DELETE FROM customers WHERE id = :customerId")
+  suspend fun deleteCustomerById(customerId: Long)
 }
 
 @Dao
@@ -63,6 +66,9 @@ interface KhataTransactionDao {
 
   @Insert(onConflict = OnConflictStrategy.IGNORE)
   suspend fun insertTransaction(transaction: KhataTransactionEntity): Long
+
+  @Query("DELETE FROM khata_transactions WHERE customerId = :customerId")
+  suspend fun deleteTransactionsForCustomer(customerId: Long)
 }
 
 @Dao

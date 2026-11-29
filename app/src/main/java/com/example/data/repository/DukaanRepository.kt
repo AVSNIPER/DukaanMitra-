@@ -316,6 +316,17 @@ class DukaanRepository(private val db: DukaanDatabase) {
     return Result.success(updated)
   }
 
+  suspend fun deleteCustomer(customerId: Long): Result<CustomerEntity> {
+    val existing =
+      customerDao.getCustomerById(customerId)
+        ?: return Result.failure(IllegalArgumentException("Customer database mein nahi mila."))
+    db.withTransaction {
+      txDao.deleteTransactionsForCustomer(customerId)
+      customerDao.deleteCustomerById(customerId)
+    }
+    return Result.success(existing)
+  }
+
   /**
    * Executes confirmed Udhaar or Payment with idempotency protection (operationUuid).
    * If offline, queues into pending_operations without duplicate risk.
