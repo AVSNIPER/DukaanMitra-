@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  WELCOME_INTRO_SPEECH,
+  getWelcomeIntroSpeech,
   parseLocalHinglishIntent,
   parseSpokenCustomerDetails,
 } from './voiceEngine';
+
+test('getWelcomeIntroSpeech starts with "Welcome to DukaanMitra app!" across all languages', () => {
+  assert.ok(WELCOME_INTRO_SPEECH.startsWith('Welcome to DukaanMitra app!'));
+  assert.ok(getWelcomeIntroSpeech('HINGLISH').startsWith('Welcome to DukaanMitra app!'));
+  assert.ok(getWelcomeIntroSpeech('HINDI').startsWith('Welcome to DukaanMitra app!'));
+  assert.ok(getWelcomeIntroSpeech('ENGLISH').startsWith('Welcome to DukaanMitra app!'));
+});
 
 test('parseSpokenCustomerDetails extracts customer name, locality, phone, and balance from Hinglish command', () => {
   const details = parseSpokenCustomerDetails(
@@ -33,3 +42,33 @@ test('parseLocalHinglishIntent detects ADD_CUSTOMER intent from natural voice co
   assert.equal(parsed.customerName, 'Sunita Sharma');
   assert.equal(parsed.localityHint, 'Station Road');
 });
+
+test('parseLocalHinglishIntent handles "Naya customer [Name] [Locality] add karo" with 1-word and numbered localities', () => {
+  const oneWordLoc = parseLocalHinglishIntent(
+    'Naya customer Ravi Kumar Lalbagh add karo',
+    [],
+    []
+  );
+  assert.equal(oneWordLoc.intent, 'ADD_CUSTOMER');
+  assert.equal(oneWordLoc.customerName, 'Ravi Kumar');
+  assert.equal(oneWordLoc.localityHint, 'Lalbagh');
+
+  const numberedSector = parseLocalHinglishIntent(
+    'Naya customer Priya Patel Sector 15 add karo',
+    [],
+    []
+  );
+  assert.equal(numberedSector.intent, 'ADD_CUSTOMER');
+  assert.equal(numberedSector.customerName, 'Priya Patel');
+  assert.equal(numberedSector.localityHint, 'Sector 15');
+
+  const firstNameLocality = parseLocalHinglishIntent(
+    'Naya customer Amit Dadar add karo',
+    [],
+    []
+  );
+  assert.equal(firstNameLocality.intent, 'ADD_CUSTOMER');
+  assert.equal(firstNameLocality.customerName, 'Amit');
+  assert.equal(firstNameLocality.localityHint, 'Dadar');
+});
+

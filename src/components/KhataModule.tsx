@@ -47,12 +47,19 @@ interface KhataModuleProps {
   totalUdhaar: number;
   todayPayments: number;
   language?: AppLanguage;
+  voiceCustomerDraft?: {
+    name: string;
+    locality: string;
+    phone: string;
+    initialBalance: number;
+  } | null;
+  onClearVoiceCustomerDraft?: () => void;
   onAddCustomer: (payload: {
     name: string;
     locality: string;
     phone: string;
     initialBalance: number;
-  }) => Promise<{ ok: boolean; error?: string }>;
+  }) => Promise<{ ok: boolean; error?: string; customer?: Customer }>;
   onUpdateCustomer: (payload: {
     id: number;
     name: string;
@@ -78,6 +85,8 @@ export function KhataModule({
   totalUdhaar,
   todayPayments,
   language = 'HINGLISH',
+  voiceCustomerDraft = null,
+  onClearVoiceCustomerDraft,
   onAddCustomer,
   onUpdateCustomer,
   onDeleteCustomer,
@@ -88,7 +97,7 @@ export function KhataModule({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'due' | 'clear'>('all');
-  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [showAddCustomer, setShowAddCustomer] = useState(Boolean(voiceCustomerDraft));
   const [autoStartAddVoice, setAutoStartAddVoice] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
@@ -96,6 +105,14 @@ export function KhataModule({
     null
   );
   const [reminderCustomer, setReminderCustomer] = useState<Customer | null>(null);
+
+  useEffect(() => {
+    if (voiceCustomerDraft) {
+      setSelectedId(null);
+      setAutoStartAddVoice(false);
+      setShowAddCustomer(true);
+    }
+  }, [voiceCustomerDraft]);
 
   const duplicateNameCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -572,16 +589,19 @@ export function KhataModule({
           existingCustomers={customers}
           language={language}
           autoStartVoice={autoStartAddVoice}
+          initialDraft={voiceCustomerDraft}
           t={t}
           onClose={() => {
             setShowAddCustomer(false);
             setAutoStartAddVoice(false);
+            onClearVoiceCustomerDraft?.();
           }}
           onSubmit={async (payload) => {
             const res = await onAddCustomer(payload);
             if (res.ok) {
               setShowAddCustomer(false);
               setAutoStartAddVoice(false);
+              onClearVoiceCustomerDraft?.();
             }
             return res;
           }}
@@ -595,6 +615,7 @@ function AddCustomerModal({
   existingCustomers,
   language,
   autoStartVoice,
+  initialDraft,
   t,
   onClose,
   onSubmit,
@@ -602,6 +623,12 @@ function AddCustomerModal({
   existingCustomers: Customer[];
   language: AppLanguage;
   autoStartVoice?: boolean;
+  initialDraft?: {
+    name: string;
+    locality: string;
+    phone: string;
+    initialBalance: number;
+  } | null;
   t: UiTranslations;
   onClose: () => void;
   onSubmit: (payload: {
@@ -611,15 +638,41 @@ function AddCustomerModal({
     initialBalance: number;
   }) => Promise<{ ok: boolean; error?: string }>;
 }) {
-  const [name, setName] = useState('');
-  const [locality, setLocality] = useState('');
-  const [phone, setPhone] = useState('');
-  const [opening, setOpening] = useState('');
+  const [name, setName] = useState(initialDraft?.name ?? '');
+  const [locality, setLocality] = useState(initialDraft?.locality ?? '');
+  const [phone, setPhone] = useState(initialDraft?.phone ?? '');
+  const [opening, setOpening] = useState(
+    initialDraft && initialDraft.initialBalance > 0 ? String(initialDraft.initialBalance) : ''
+  );
   const [isListening, setIsListening] = useState(false);
-  const [spokenBanner, setSpokenBanner] = useState<string | null>(null);
+  const [spokenBanner, setSpokenBanner] = useState<string | null>(
+    initialDraft
+      ? language === 'HINDI'
+        ? `वॉयस कमांड से भरा गया: "${initialDraft.name}" (${initialDraft.locality})`
+        : language === 'ENGLISH'
+          ? `Pre-filled from voice command: "${initialDraft.name}" (${initialDraft.locality})`
+          : `Voice command se pre-fill kiya gaya: "${initialDraft.name}" (${initialDraft.locality})`
+      : null
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const stopVoiceRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (initialDraft) {
+      setName(initialDraft.name);
+      setLocality(initialDraft.locality);
+      setPhone(initialDraft.phone);
+      setOpening(initialDraft.initialBalance > 0 ? String(initialDraft.initialBalance) : '');
+      setSpokenBanner(
+        language === 'HINDI'
+          ? `वॉयस कमांड से भरा गया: "${initialDraft.name}" (${initialDraft.locality})`
+          : language === 'ENGLISH'
+            ? `Pre-filled from voice command: "${initialDraft.name}" (${initialDraft.locality})`
+            : `Voice command se pre-fill kiya gaya: "${initialDraft.name}" (${initialDraft.locality})`
+      );
+    }
+  }, [initialDraft, language]);
 
   const applySpokenText = (utterance: string) => {
     const parsed = parseSpokenCustomerDetails(utterance, existingCustomers);

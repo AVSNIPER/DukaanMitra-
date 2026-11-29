@@ -5,24 +5,31 @@ import type {
   Product,
 } from '../types';
 
+export const WELCOME_INTRO_SPEECH =
+  'Welcome to DukaanMitra app! Namaste Amit Kushwaha ji, DukaanMitra mein aapka swagat hai. Batayein, aaj dukaan ke liye kya karna hai?';
+
 export const GREETINGS: Record<AppLanguage, string> = {
   HINGLISH:
-    'Namaste! DukaanMitra mein aapka swagat hai. Batayein, aaj dukaan ke liye kya karna hai?',
+    'Welcome to DukaanMitra app! Namaste! DukaanMitra mein aapka swagat hai. Batayein, aaj dukaan ke liye kya karna hai?',
   HINDI:
-    'नमस्ते! दुकानमित्र में आपका स्वागत है। बताइए, आज दुकान के लिए क्या करना है?',
+    'Welcome to DukaanMitra app! नमस्ते! दुकानमित्र ऐप में आपका स्वागत है। बताइए, आज दुकान के लिए क्या करना है?',
   ENGLISH:
-    'Namaste! Welcome to DukaanMitra. Tell me, how can I help with your shop today?',
+    'Welcome to DukaanMitra app! Namaste! Welcome to DukaanMitra. Tell me, how can I help with your shop today?',
   MARATHI:
-    'नमस्कार! दुकानमित्र मध्ये तुमचे स्वागत आहे. सांगा, आज दुकानासाठी काय करायचे आहे?',
+    'Welcome to DukaanMitra app! नमस्कार! दुकानमित्र ॲप मध्ये तुमचे स्वागत आहे. सांगा, आज दुकानासाठी काय करायचे आहे?',
   PUNJABI:
-    'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਦੁਕਾਨਮਿੱਤਰ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ। ਦੱਸੋ, ਅੱਜ ਦੁਕਾਨ ਲਈ ਕੀ ਕਰਨਾ ਹੈ?',
+    'Welcome to DukaanMitra app! ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਦੁਕਾਨਮਿੱਤਰ ਐਪ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ। ਦੱਸੋ, ਅੱਜ ਦੁਕਾਨ ਲਈ ਕੀ ਕਰਨਾ ਹੈ?',
   BHOJPURI:
-    'प्रणाम! दुकानमित्र में राउर स्वागत बा। बताईं, आज दुकान खातिर का करे के बा?',
+    'Welcome to DukaanMitra app! प्रणाम! दुकानमित्र ऐप में राउर स्वागत बा। बताईं, आज दुकान खातिर का करे के बा?',
   TAMIL:
-    'வணக்கம்! DukaanMitra-விற்கு நல்வரவு. இன்று உங்கள் கடைக்கு என்ன உதவி வேண்டும்?',
+    'Welcome to DukaanMitra app! வணக்கம்! DukaanMitra செயலிற்கு நல்வரவு. இன்று உங்கள் கடைக்கு என்ன உதவி வேண்டும்?',
   TELUGU:
-    'నమస్కారం! DukaanMitra కి స్వాగతం. ఈరోజు మీ దుకాణం కోసం ఏమి చేయాలో చెప్పండి?',
+    'Welcome to DukaanMitra app! నమస్కారం! DukaanMitra యాప్ కి స్వాగతం. ఈరోజు మీ దుకాణం కోసం ఏమి చేయాలో చెప్పండి?',
 };
+
+export function getWelcomeIntroSpeech(language: AppLanguage = 'HINGLISH'): string {
+  return GREETINGS[language] || WELCOME_INTRO_SPEECH;
+}
 
 export const NOISE_RETRY_MESSAGE = 'Maaf kijiye, thoda shor hai. Kripya dobara boliye.';
 export const NOISE_FALLBACK_MESSAGE =
@@ -309,10 +316,88 @@ function extractCandidateNameFromSentence(text: string): string | null {
   return details.name || null;
 }
 
+const COMMON_SURNAMES = new Set([
+  'sharma',
+  'verma',
+  'gupta',
+  'kushwaha',
+  'yadav',
+  'tiwari',
+  'singh',
+  'kumar',
+  'kumari',
+  'devi',
+  'patel',
+  'joshi',
+  'mehta',
+  'khan',
+  'ali',
+  'lal',
+  'das',
+  'rao',
+  'reddy',
+  'nair',
+  'iyer',
+  'mishra',
+  'pandey',
+  'chauhan',
+  'thakur',
+  'jain',
+  'agarwal',
+  'agrawal',
+  'bansal',
+  'garg',
+  'goyal',
+  'saxena',
+  'srivastava',
+  'dubey',
+  'trivedi',
+  'chaudhary',
+  'choudhary',
+  'maurya',
+  'pal',
+  'saini',
+  'kashyap',
+  'prajapati',
+  'paswan',
+  'ansari',
+  'sheikh',
+  'pathan',
+  'siddiqui',
+  'qureshi',
+  'malik',
+  'gill',
+  'sandhu',
+  'kaur',
+  'deshmukh',
+  'patil',
+  'pawar',
+  'shinde',
+  'jadhav',
+  'kulkarni',
+  'chavan',
+  'naidu',
+  'choudhury',
+  'roy',
+  'ghosh',
+  'bose',
+  'sen',
+  'mukherjee',
+  'banerjee',
+  'chatterjee',
+  'ji',
+  'bhai',
+  'bhabhi',
+  'chacha',
+  'uncle',
+  'aunty',
+]);
+
 /**
  * Parses a spoken customer name (and optional locality/mohalla, 10-digit phone, and opening balance)
  * from any Hindi, Hinglish, or English voice utterance.
- * Works both for full commands ("Naya customer Deepak Kushwaha Gandhi Nagar add kar do")
+ * Works both for full commands ("Naya customer Ravi Kumar Lalbagh add karo",
+ * "Naya customer Deepak Kushwaha Gandhi Nagar add kar do")
  * and direct mic dictation inside the Add Customer modal ("Deepak Kushwaha, Gandhi Nagar").
  */
 export function parseSpokenCustomerDetails(
@@ -334,7 +419,17 @@ export function parseSpokenCustomerDetails(
     working = working.replace(tenDigitMatch[0], ' ');
   }
 
-  // 2. Extract any remaining numeric amount for opening balance
+  // 2. Preserve Sector / Ward / Phase / Block / Gali numbers before extracting opening balance
+  let locality = '';
+  const numberedLocPattern =
+    /\b((?:Sector|Ward|Phase|Block|Gali|Street|Lane|Pocket|Plot|Flat)\s*[-\s]?\s*[A-Za-z0-9]+)\b/i;
+  const numberedLocMatch = working.match(numberedLocPattern);
+  if (numberedLocMatch) {
+    locality = toTitleCaseWords(numberedLocMatch[1].replace(/\s+/g, ' '));
+    working = working.replace(numberedLocMatch[0], ' ');
+  }
+
+  // 3. Extract any remaining numeric amount for opening balance
   let initialBalance = 0;
   const amountMatches = [...working.matchAll(/\b(\d{1,6})\b/g)]
     .map((m) => Number(m[1]))
@@ -344,17 +439,18 @@ export function parseSpokenCustomerDetails(
     working = working.replace(/\b\d{1,6}\b/g, ' ');
   }
 
-  // 3. Extract locality / mohalla if present (e.g., "Gandhi Nagar", "Station Road", "Patel Chowk", "Main Bazaar", "Civil Lines", "Nehru Colony")
-  let locality = '';
-  const localityPattern =
-    /\b([A-Za-z\u0900-\u097F]+\s+(?:Road|Nagar|Colony|Chowk|Bazaar|Bazar|Market|Lines|Gali|Mohalla|Vihar|Pur|Marg|роड|नगर|कॉलोनी|चौक|बाजार|मोहल्ला))\b/i;
-  const locMatch = working.match(localityPattern);
-  if (locMatch) {
-    locality = toTitleCaseWords(locMatch[1]);
-    working = working.replace(locMatch[0], ' ');
+  // 4. Extract multi-word locality / mohalla if present (e.g., "Gandhi Nagar", "Station Road", "Patel Chowk", "Main Bazaar", "Civil Lines", "Nehru Colony")
+  if (!locality) {
+    const localityPattern =
+      /\b([A-Za-z\u0900-\u097F]+\s+(?:Road|Nagar|Colony|Chowk|Bazaar|Bazar|Market|Lines|Gali|Mohalla|Vihar|Pur|Pura|Puram|Ganj|Bagh|Marg|Park|Enclave|Extension|Extn|Chauraha|Maidan|Naka|Peth|Wadi|Gaon|रोड|नगर|कॉलोनी|चौक|बाजार|मोहल्ला))\b/i;
+    const locMatch = working.match(localityPattern);
+    if (locMatch) {
+      locality = toTitleCaseWords(locMatch[1]);
+      working = working.replace(locMatch[0], ' ');
+    }
   }
 
-  // 4. Strip command filler words in Hindi, Hinglish, and English to isolate the person's name
+  // 5. Strip command filler words in Hindi, Hinglish, and English to isolate the person's name and any remaining locality tokens
   const stopWords = new Set([
     'naya',
     'naye',
@@ -432,13 +528,52 @@ export function parseSpokenCustomerDetails(
     'नंबर',
   ]);
 
-  const cleanedTokens = working
-    .replace(/[,.;:!?/\\()[\]"']/g, ' ')
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0 && !stopWords.has(t.toLowerCase()));
+  const cleanPartTokens = (segment: string) =>
+    segment
+      .replace(/[.;:!?/\\()[\]"']/g, ' ')
+      .split(/\s+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0 && !stopWords.has(t.toLowerCase()));
 
-  const rawName = cleanedTokens.slice(0, 3).join(' ');
+  let nameTokens: string[] = [];
+
+  if (!locality && working.includes(',')) {
+    const commaParts = working
+      .split(',')
+      .map((part) => cleanPartTokens(part))
+      .filter((tokens) => tokens.length > 0);
+    if (commaParts.length >= 2) {
+      nameTokens = commaParts[0];
+      locality = toTitleCaseWords(commaParts.slice(1).flat().join(' '));
+    }
+  }
+
+  if (nameTokens.length === 0) {
+    const cleanedTokens = cleanPartTokens(working.replace(/,/g, ' '));
+
+    if (!locality && cleanedTokens.length >= 3) {
+      // e.g. "Naya customer Ravi Kumar Lalbagh add karo" -> Name: "Ravi Kumar", Locality: "Lalbagh"
+      nameTokens = cleanedTokens.slice(0, 2);
+      locality = toTitleCaseWords(cleanedTokens.slice(2).join(' '));
+    } else if (!locality && cleanedTokens.length === 2) {
+      const secondLower = cleanedTokens[1].toLowerCase();
+      const looksLikeLocalityWord =
+        /(?:pur|pura|puram|ganj|bad|abad|garh|bagh|kot|gram|gaon|palli|pet|peth|wadi|nagar|vihar|colony|chowk|bazaar|bazar|market|marg|road|gali|mohalla)$/i.test(
+          secondLower
+        ) || !COMMON_SURNAMES.has(secondLower);
+      if (looksLikeLocalityWord) {
+        // e.g. "Naya customer Rahul Lalbagh add karo" or "Naya customer Amit Dadar add karo"
+        nameTokens = [cleanedTokens[0]];
+        locality = toTitleCaseWords(cleanedTokens[1]);
+      } else {
+        nameTokens = cleanedTokens;
+      }
+    } else {
+      nameTokens = cleanedTokens.slice(0, 3);
+    }
+  }
+
+  const rawName = nameTokens.join(' ');
   const name = toTitleCaseWords(rawName);
 
   if (!locality) {

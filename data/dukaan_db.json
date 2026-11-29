@@ -1,5 +1,5 @@
 {
-  "nextCustomerId": 13,
+  "nextCustomerId": 14,
   "nextTxId": 16,
   "nextProductId": 11,
   "nextSaleId": 18,
@@ -103,6 +103,16 @@
       "balance": 0,
       "createdAt": 1795936691770,
       "updatedAt": 1795936691770
+    },
+    {
+      "id": 13,
+      "customerCode": "CUST-113",
+      "name": "Ravi Kumar",
+      "locality": "Lalbagh",
+      "phone": "9810088864",
+      "balance": 0,
+      "createdAt": 1795938910479,
+      "updatedAt": 1795938910479
     }
   ],
   "transactions": [

@@ -123,7 +123,14 @@ export function SimulatedCallModal({
               <p className="text-center text-xs text-white/70">
                 {t.callTestPrompt}
               </p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onQuickPhrase('Naya customer Ravi Kumar Lalbagh add karo.')}
+                  className="min-h-[44px] rounded-xl bg-white/12 px-2 py-2 text-xs font-medium text-white hover:bg-white/20"
+                >
+                  + Naya Customer
+                </button>
                 <button
                   type="button"
                   onClick={() => onQuickPhrase('Rahul Sharma ko 500 rupaye ka udhaar diya.')}

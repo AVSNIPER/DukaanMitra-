@@ -38,6 +38,7 @@ import {
   extractSpokenAmount,
   findMatchingCustomers,
   findMatchingProduct,
+  getWelcomeIntroSpeech,
   parseLocalHinglishIntent,
   parseSpokenCustomerDetails,
 } from './utils/voiceEngine';
@@ -52,6 +53,7 @@ import { KhataModule } from './components/KhataModule';
 import { InventoryModule } from './components/InventoryModule';
 import { SalesDashboardModule } from './components/SalesDashboardModule';
 import { SimulatedCallModal } from './components/SimulatedCallModal';
+import { WelcomeIntroBanner, WelcomeIntroModal } from './components/WelcomeIntroModal';
 
 const OFFLINE_QUEUE_KEY = 'dukaanmitra_offline_queue_v1';
 
@@ -107,6 +109,18 @@ export default function App() {
   const [callSpeaker, setCallSpeaker] = useState(true);
   const [callCaption, setCallCaption] = useState(GREETINGS.HINGLISH);
 
+  // Welcome Intro state ("Welcome to DukaanMitra app!")
+  const [welcomeModalOpen, setWelcomeModalOpen] = useState(false);
+  const welcomeSpokenRef = useRef(false);
+
+  // Voice-triggered customer creation draft (for opening/pre-filling existing Khata customer creation form)
+  const [voiceCustomerDraft, setVoiceCustomerDraft] = useState<{
+    name: string;
+    locality: string;
+    phone: string;
+    initialBalance: number;
+  } | null>(null);
+
   // Toast notifications
   const [toast, setToast] = useState<string | null>(null);
 
@@ -118,6 +132,17 @@ export default function App() {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 4000);
   }, []);
+
+  const playWelcomeIntroVoice = useCallback(
+    (langOverride?: AppLanguage) => {
+      const targetLang = langOverride ?? language;
+      const welcomeSpeech = getWelcomeIntroSpeech(targetLang);
+      welcomeSpokenRef.current = true;
+      speakHindiHinglish(welcomeSpeech, targetLang, true);
+      showToast('🔊 "Welcome to DukaanMitra app!"');
+    },
+    [language, showToast]
+  );
 
   const persistQueue = useCallback((next: QueuedOfflineOperation[]) => {
     setOfflineQueue(next);
@@ -144,6 +169,31 @@ export default function App() {
   useEffect(() => {
     fetchSnapshot();
   }, [fetchSnapshot]);
+
+  // Speak "Welcome to DukaanMitra app!" when the app is opened
+  useEffect(() => {
+    const welcomeText = getWelcomeIntroSpeech(language);
+    speakHindiHinglish(welcomeText, language, true);
+
+    const onFirstInteraction = () => {
+      if (!welcomeSpokenRef.current) {
+        welcomeSpokenRef.current = true;
+        if (
+          typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          !window.speechSynthesis.speaking
+        ) {
+          speakHindiHinglish(getWelcomeIntroSpeech(language), language, true);
+        }
+      }
+    };
+
+    window.addEventListener('pointerdown', onFirstInteraction, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstInteraction);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setBrowserOffline(false);
@@ -381,54 +431,57 @@ export default function App() {
 
     const source = callOpen ? 'CALL' : 'VOICE';
 
-      if (confirm.kind === 'NEW_CUSTOMER') {
-        if (isOffline) {
-          setWorkflowStage('IDLE');
-          setIsProcessing(false);
-          appendAssistantReply(
-            'Naya customer add karne ke liye kripya Online Mode chalu karein.',
-            { isWarning: true }
-          );
-          return;
-        }
-        try {
-          setWorkflowStage('VERIFY');
-          const res = await fetch('/api/customers', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              name: confirm.name,
-              locality: confirm.locality,
-              phone: confirm.phone,
-              initialBalance: confirm.initialBalance,
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Customer add nahi ho saka.');
-          if (data.snapshot) setSnapshot(data.snapshot);
-          setWorkflowStage('RESPOND');
-          const balText =
-            confirm.initialBalance > 0
-              ? ` Opening udhaar ${formatInr(confirm.initialBalance)} bhi add ho gaya.`
-              : '';
-          appendAssistantReply(
-            `Ho gaya! Naya customer ${data.customer.name} (${data.customer.locality}) khata mein successfully jud gaya.${balText}`,
-            {
-              richCard: data.customer ? { customerBalance: data.customer } : undefined,
-              followUp: FOLLOW_UP_MESSAGE,
-            }
-          );
-        } catch (err) {
-          setWorkflowStage('IDLE');
-          const msg = err instanceof Error ? err.message : 'Customer save nahi ho saka.';
-          appendAssistantReply(`Maaf kijiye, customer add karte waqt samasya aayi: ${msg}`, {
-            isWarning: true,
-          });
-        } finally {
-          setIsProcessing(false);
-        }
+    // Manual & Voice shared customer creation workflow
+    if (confirm.kind === 'NEW_CUSTOMER') {
+      if (isOffline) {
+        setWorkflowStage('IDLE');
+        setIsProcessing(false);
+        appendAssistantReply(
+          'Naya customer add karne ke liye kripya Online Mode chalu karein.',
+          { isWarning: true }
+        );
         return;
       }
+      try {
+        setWorkflowStage('VERIFY');
+        const res = await fetch('/api/customers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: confirm.name,
+            locality: confirm.locality,
+            phone: confirm.phone,
+            initialBalance: confirm.initialBalance,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Customer add nahi ho saka.');
+        if (data.snapshot) setSnapshot(data.snapshot);
+        setVoiceCustomerDraft(null);
+        showToast(`${data.customer.name} (${data.customer.locality}) khata mein jud gaye!`);
+        setWorkflowStage('RESPOND');
+        const balText =
+          confirm.initialBalance > 0
+            ? ` Opening udhaar ${formatInr(confirm.initialBalance)} bhi add ho gaya.`
+            : '';
+        appendAssistantReply(
+          `Ho gaya! Naya customer ${data.customer.name} (${data.customer.locality}) khata mein successfully jud gaya.${balText}`,
+          {
+            richCard: data.customer ? { customerBalance: data.customer } : undefined,
+            followUp: FOLLOW_UP_MESSAGE,
+          }
+        );
+      } catch (err) {
+        setWorkflowStage('IDLE');
+        const msg = err instanceof Error ? err.message : 'Customer save nahi ho saka.';
+        appendAssistantReply(`Maaf kijiye, customer add karte waqt samasya aayi: ${msg}`, {
+          isWarning: true,
+        });
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
 
       // Offline protection: safely queue with operationUuid so zero duplicates happen on sync
       if (isOffline) {
@@ -752,6 +805,14 @@ export default function App() {
             return;
           }
 
+          const draft = {
+            name: candidateName,
+            locality,
+            phone,
+            initialBalance,
+          };
+          setVoiceCustomerDraft(draft);
+
           const balPhrase =
             initialBalance > 0 ? ` aur opening udhaar ${formatInr(initialBalance)}` : '';
           const prompt = `Naya customer ${candidateName} (${locality})${balPhrase} khata mein add karna hai. Kya main ise save kar doon?`;
@@ -1023,7 +1084,7 @@ export default function App() {
         default: {
           setWorkflowStage('IDLE');
           appendAssistantReply(
-            "Maaf kijiye, main yeh samajh nahi paaya. Main aapki in kaamon mein madad kar sakta hoon:\n1. Udhaar ya Payment likhna (jaise: 'Rahul Sharma ko 500 rupaye ka udhaar diya')\n2. Aaj ki Sale check karna (jaise: 'Aaj kitni sale hui?')\n3. Stock check karna (jaise: 'Dukaan mein kitna Maggi stock bacha hai?')\nKripya dobara bolein.",
+            "Maaf kijiye, main yeh samajh nahi paaya. Main aapki in kaamon mein madad kar sakta hoon:\n1. Naya customer add karna (jaise: 'Naya customer Ravi Kumar Lalbagh add karo')\n2. Udhaar ya Payment likhna (jaise: 'Rahul Sharma ko 500 rupaye ka udhaar diya')\n3. Aaj ki Sale check karna (jaise: 'Aaj kitni sale hui?')\n4. Stock check karna (jaise: 'Dukaan mein kitna Maggi stock bacha hai?')\nKripya dobara bolein.",
             { isWarning: true }
           );
         }
@@ -1121,9 +1182,23 @@ export default function App() {
     const data = await res.json();
     if (!res.ok) return { ok: false, error: data.error || 'Customer add nahi ho saka.' };
     if (data.snapshot) setSnapshot(data.snapshot);
+    setVoiceCustomerDraft(null);
+    if (activeConfirmation?.kind === 'NEW_CUSTOMER') {
+      setActiveConfirmation(null);
+      setWorkflowStage('IDLE');
+    }
     showToast(`${data.customer.name} (${data.customer.locality}) khata mein jud gaye!`);
-    return { ok: true };
+    return { ok: true, customer: data.customer as Customer };
   };
+
+  const handleOpenCustomerCreationForm = useCallback(
+    (draft: { name: string; locality: string; phone: string; initialBalance: number }) => {
+      setVoiceCustomerDraft(draft);
+      setActiveTab('khata');
+      setMobileVoiceOpen(false);
+    },
+    []
+  );
 
   const handleUpdateCustomer = async (payload: {
     id: number;
@@ -1353,7 +1428,24 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab !== 'home') setActiveTab('home');
+                setMobileVoiceOpen(true);
+                handleMicToggle();
+              }}
+              aria-label="Global Voice Assistant Mic"
+              className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 ${
+                isListening
+                  ? 'bg-[#C42424] hover:bg-[#A61C1C]'
+                  : 'bg-[#D9581A] hover:bg-[#B34410]'
+              }`}
+            >
+              <Mic className="h-4 w-4" />
+              <span className="hidden sm:inline">{t.speakActionBtn}</span>
+            </button>
             <button
               type="button"
               onClick={handleStartCall}
@@ -1368,6 +1460,16 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+        {/* Spoken Welcome Intro Banner ("Welcome to DukaanMitra app!") */}
+        <WelcomeIntroBanner
+          language={language}
+          onPlayWelcomeVoice={() => playWelcomeIntroVoice()}
+          onOpenModal={() => {
+            setWelcomeModalOpen(true);
+            playWelcomeIntroVoice();
+          }}
+        />
+
         {/* Workspace Utility Toolbar (Language Switch + Regional Languages + Offline Test Switch) */}
         <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#E3DFD5] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[#535D57]">
@@ -1688,6 +1790,7 @@ export default function App() {
                 onToggleManualInput={() => setShowManualInput((v) => !v)}
                 onNewSession={() => resetVoiceSession()}
                 onNavigateTab={setActiveTab}
+                onOpenCustomerCreationForm={handleOpenCustomerCreationForm}
               />
             </div>
           </div>
@@ -1699,6 +1802,8 @@ export default function App() {
             totalUdhaar={snapshot.totalUdhaar}
             todayPayments={snapshot.todayPayments}
             language={language}
+            voiceCustomerDraft={voiceCustomerDraft}
+            onClearVoiceCustomerDraft={() => setVoiceCustomerDraft(null)}
             onAddCustomer={handleAddCustomer}
             onUpdateCustomer={handleUpdateCustomer}
             onDeleteCustomer={handleDeleteCustomer}
@@ -1761,6 +1866,7 @@ export default function App() {
               onToggleManualInput={() => setShowManualInput((v) => !v)}
               onNewSession={() => resetVoiceSession()}
               onNavigateTab={setActiveTab}
+              onOpenCustomerCreationForm={handleOpenCustomerCreationForm}
               onCloseMobile={() => setMobileVoiceOpen(false)}
             />
           </div>
@@ -1834,6 +1940,14 @@ export default function App() {
           setCallOpen(false);
           showToast('DukaanMitra call samapt hui. Sabhi confirmed entries synced hain.');
         }}
+      />
+
+      {/* Welcome to DukaanMitra App Intro Modal */}
+      <WelcomeIntroModal
+        language={language}
+        isOpenModal={welcomeModalOpen}
+        onPlayWelcomeVoice={() => playWelcomeIntroVoice()}
+        onCloseModal={() => setWelcomeModalOpen(false)}
       />
 
       {/* Toast Notification */}

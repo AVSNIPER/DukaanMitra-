@@ -50,6 +50,12 @@ interface VoiceWorkspaceProps {
   onToggleManualInput: () => void;
   onNewSession: () => void;
   onNavigateTab: (tab: NavTab) => void;
+  onOpenCustomerCreationForm?: (draft: {
+    name: string;
+    locality: string;
+    phone: string;
+    initialBalance: number;
+  }) => void;
   onCloseMobile?: () => void;
 }
 
@@ -77,6 +83,7 @@ export function VoiceWorkspace({
   onToggleManualInput,
   onNewSession,
   onNavigateTab,
+  onOpenCustomerCreationForm,
   onCloseMobile,
 }: VoiceWorkspaceProps) {
   const t = getTranslations(language);
@@ -403,7 +410,7 @@ export function VoiceWorkspace({
             )}
 
             {activeConfirmation.kind === 'NEW_CUSTOMER' && (
-              <div className="mt-2 space-y-1">
+              <div className="mt-2 space-y-1.5">
                 <p className="text-base font-bold text-[#0E4D3B]">
                   + {activeConfirmation.name} ({activeConfirmation.locality})
                 </p>
@@ -413,6 +420,28 @@ export function VoiceWorkspace({
                 <p className="font-mono text-xl font-bold text-[#171C19] tabular-nums">
                   Opening Udhaar: {formatInr(activeConfirmation.initialBalance)}
                 </p>
+                {onOpenCustomerCreationForm && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenCustomerCreationForm({
+                        name: activeConfirmation.name,
+                        locality: activeConfirmation.locality,
+                        phone: activeConfirmation.phone,
+                        initialBalance: activeConfirmation.initialBalance,
+                      });
+                      onCloseMobile?.();
+                    }}
+                    className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-[#0E4D3B]/30 bg-[#E8F3EE] px-2.5 py-1 text-xs font-semibold text-[#0E4D3B] hover:bg-[#D9ECE4]"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    {language === 'HINDI'
+                      ? 'ग्राहक फॉर्म में खोलें / विवरण बदलें'
+                      : language === 'ENGLISH'
+                        ? 'Open in Customer Creation Form'
+                        : 'Customer Creation Form Mein Kholein'}
+                  </button>
+                )}
               </div>
             )}
 
