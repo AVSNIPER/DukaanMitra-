@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -6,6 +6,8 @@ import {
   Copy,
   ExternalLink,
   MessageCircle,
+  Mic,
+  MicOff,
   Pencil,
   Plus,
   Search,
@@ -30,6 +32,8 @@ import {
   formatPurchaseDayAndDate,
   resolveTransactionItems,
 } from '../utils/itemizedPurchase';
+import { startBrowserSpeechRecognition } from '../utils/speech';
+import { parseSpokenCustomerDetails } from '../utils/voiceEngine';
 import {
   buildKhataShareMessage,
   buildWhatsAppShareUrl,
@@ -85,6 +89,7 @@ export function KhataModule({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'due' | 'clear'>('all');
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [autoStartAddVoice, setAutoStartAddVoice] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
   const [txModal, setTxModal] = useState<{ customer: Customer; type: 'UDHAAR' | 'PAYMENT' } | null>(
@@ -416,14 +421,34 @@ export function KhataModule({
             {customers.length} {t.khataSubtitleSuffix}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAddCustomer(true)}
-          className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#0E4D3B] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#083528] whitespace-nowrap"
-        >
-          <UserPlus className="h-4 w-4" />
-          {t.addNewCustomerBtn}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setAutoStartAddVoice(true);
+              setShowAddCustomer(true);
+            }}
+            className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#D9581A] px-4 text-sm font-bold text-white transition-colors hover:bg-[#B34410] whitespace-nowrap"
+          >
+            <Mic className="h-4 w-4" />
+            {language === 'HINDI'
+              ? 'माइक से नाम जोड़ें'
+              : language === 'ENGLISH'
+                ? 'Add Name via Mic'
+                : 'Mic se Naam Jodein'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAutoStartAddVoice(false);
+              setShowAddCustomer(true);
+            }}
+            className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#0E4D3B] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#083528] whitespace-nowrap"
+          >
+            <UserPlus className="h-4 w-4" />
+            {t.addNewCustomerBtn}
+          </button>
+        </div>
       </div>
 
       {/* Summary Metrics */}
@@ -544,11 +569,20 @@ export function KhataModule({
 
       {showAddCustomer && (
         <AddCustomerModal
+          existingCustomers={customers}
+          language={language}
+          autoStartVoice={autoStartAddVoice}
           t={t}
-          onClose={() => setShowAddCustomer(false)}
+          onClose={() => {
+            setShowAddCustomer(false);
+            setAutoStartAddVoice(false);
+          }}
           onSubmit={async (payload) => {
             const res = await onAddCustomer(payload);
-            if (res.ok) setShowAddCustomer(false);
+            if (res.ok) {
+              setShowAddCustomer(false);
+              setAutoStartAddVoice(false);
+            }
             return res;
           }}
         />
@@ -558,10 +592,16 @@ export function KhataModule({
 }
 
 function AddCustomerModal({
+  existingCustomers,
+  language,
+  autoStartVoice,
   t,
   onClose,
   onSubmit,
 }: {
+  existingCustomers: Customer[];
+  language: AppLanguage;
+  autoStartVoice?: boolean;
   t: UiTranslations;
   onClose: () => void;
   onSubmit: (payload: {
@@ -575,8 +615,83 @@ function AddCustomerModal({
   const [locality, setLocality] = useState('');
   const [phone, setPhone] = useState('');
   const [opening, setOpening] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [spokenBanner, setSpokenBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const stopVoiceRef = useRef<(() => void) | null>(null);
+
+  const applySpokenText = (utterance: string) => {
+    const parsed = parseSpokenCustomerDetails(utterance, existingCustomers);
+    if (parsed.name) setName(parsed.name);
+    if (parsed.locality) setLocality(parsed.locality);
+    if (parsed.phone) setPhone(parsed.phone);
+    if (parsed.initialBalance > 0) setOpening(String(parsed.initialBalance));
+    setSpokenBanner(
+      language === 'HINDI'
+        ? `माइक से पहचाना गया: "${parsed.name}" (${parsed.locality})`
+        : language === 'ENGLISH'
+          ? `Detected from voice: "${parsed.name}" (${parsed.locality})`
+          : `Mic se pehchana gaya: "${parsed.name}" (${parsed.locality})`
+    );
+    setError(null);
+  };
+
+  const toggleVoiceMic = () => {
+    if (isListening) {
+      stopVoiceRef.current?.();
+      stopVoiceRef.current = null;
+      setIsListening(false);
+      return;
+    }
+    setError(null);
+    setSpokenBanner(
+      language === 'HINDI'
+        ? 'सुन रहे हैं... ग्राहक का नाम और मोहल्ला बोलें'
+        : language === 'ENGLISH'
+          ? 'Listening... Speak customer name & locality'
+          : 'Sun rahe hain... Customer ka naam aur mohalla bolein'
+    );
+    const stopFn = startBrowserSpeechRecognition({
+      lang: language,
+      onStart: () => setIsListening(true),
+      onPartial: (partial) => {
+        setSpokenBanner(`"${partial}"`);
+      },
+      onFinal: (finalText) => {
+        setIsListening(false);
+        applySpokenText(finalText);
+      },
+      onNoiseOrUnclear: () => {
+        setIsListening(false);
+        setSpokenBanner(
+          language === 'HINDI'
+            ? 'आवाज़ साफ़ नहीं आई — दोबारा माइक दबाएं या नीचे दिए उदाहरण पर टैप करें।'
+            : 'Awaaz saaf nahi aayi — dobara Mic dabayein ya neeche Voice Sample par tap karein.'
+        );
+      },
+      onEnd: () => setIsListening(false),
+      onUnavailable: () => {
+        setIsListening(false);
+        setSpokenBanner(
+          language === 'HINDI'
+            ? 'ब्राउज़र माइक उपलब्ध नहीं है — नीचे दिए वॉयस उदाहरण पर टैप करें या टाइप करें।'
+            : 'Browser mic permission uplabdh nahi hai — neeche Voice Sample par tap karein ya naam bolein.'
+        );
+      },
+    });
+    stopVoiceRef.current = stopFn;
+  };
+
+  useEffect(() => {
+    if (autoStartVoice) {
+      toggleVoiceMic();
+    }
+    return () => {
+      stopVoiceRef.current?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSave = async () => {
     setError(null);
@@ -608,11 +723,78 @@ function AddCustomerModal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <p className="mt-1 text-xs text-[#535D57]">
-          {t.addCustomerModalSub}
-        </p>
+        <p className="mt-1 text-xs text-[#535D57]">{t.addCustomerModalSub}</p>
 
-        <div className="mt-4 space-y-3">
+        {/* Prominent Voice Mic Bar inside Add Customer Modal */}
+        <div className="mt-3.5 rounded-xl border border-[#D9581A]/30 bg-[#FFEFE6] p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[#B34410]">
+                {language === 'HINDI'
+                  ? 'माइक से बोलकर ग्राहक का नाम भरें'
+                  : language === 'ENGLISH'
+                    ? 'Speak Customer Name via Microphone'
+                    : 'Mic se Bol kar Customer ka Naam Bharein'}
+              </p>
+              <p className="text-[11px] text-[#78350F]">
+                {language === 'HINDI'
+                  ? 'उदाहरण: "दीपक कुशवाहा गांधी नगर"'
+                  : language === 'ENGLISH'
+                    ? 'Example: "Deepak Kushwaha Gandhi Nagar"'
+                    : 'Udaharan: "Deepak Kushwaha Gandhi Nagar"'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleVoiceMic}
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-white transition-colors ${
+                isListening
+                  ? 'bg-[#C42424] hover:bg-[#A61C1C]'
+                  : 'bg-[#D9581A] hover:bg-[#B34410]'
+              }`}
+            >
+              {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              {isListening
+                ? language === 'HINDI'
+                  ? 'रुकें'
+                  : 'Stop Mic'
+                : language === 'HINDI'
+                  ? 'माइक से बोलें'
+                  : language === 'ENGLISH'
+                    ? 'Speak Name'
+                    : 'Mic se Bolein'}
+            </button>
+          </div>
+
+          {spokenBanner && (
+            <p className="rounded-lg bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#0E4D3B]">
+              {spokenBanner}
+            </p>
+          )}
+
+          {/* Quick 1-Tap Spoken Voice Samples */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[#78350F]">
+              {language === 'HINDI' ? 'बोलकर टेस्ट करें:' : 'Voice Sample:'}
+            </span>
+            {[
+              'Deepak Kushwaha Gandhi Nagar 9876501234',
+              'Vikas Verma Station Road 9812304567',
+              'Sunita Devi Civil Lines 250',
+            ].map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                onClick={() => applySpokenText(sample)}
+                className="rounded-lg border border-[#D9581A]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#0E4D3B] hover:bg-[#E8F3EE]"
+              >
+                🎙️ {sample.split(' ').slice(0, 2).join(' ')}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-3.5 space-y-3">
           <input
             type="text"
             value={name}

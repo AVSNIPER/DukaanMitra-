@@ -1154,6 +1154,7 @@ async function startServer() {
             `Understand Hindi (Devanagari & Romanized), English, Hinglish, and regional Indian accents/phrasings (UP, Bihar, Maharashtra, Punjab, South India). ` +
             `Known customers: ${customerList}. Known products: ${productList}. Current dialog state: ${pendingStateHint}. ` +
             `Convert spoken Hindi numbers (paanch sau -> 500, dedh sau -> 150, dhai sau -> 250, ek hazaar -> 1000). ` +
+            `If the user wants to add/register a new customer name in the khata (e.g. "Naya customer Deepak Kushwaha Gandhi Nagar add kar do" or "Vikas Verma ka naam jodo"), set intent="ADD_CUSTOMER", customerName="Deepak Kushwaha", localityHint="Gandhi Nagar". ` +
             `If dialog state is AWAITING_CONFIRMATION and user corrects an amount (e.g. "nahi 5000 nahi 500 hai"), set intent="CORRECT_AMOUNT" and amount=500.`,
           responseMimeType: 'application/json',
           responseSchema: {
@@ -1162,7 +1163,7 @@ async function startServer() {
               intent: {
                 type: Type.STRING,
                 description:
-                  'One of: ADD_UDHAAR, RECORD_PAYMENT, CHECK_SALES, CHECK_STOCK, UPDATE_STOCK, CHECK_BALANCE, ADD_SALE, DISAMBIGUATE, CONFIRM, CANCEL, CORRECT_AMOUNT, END_CONVERSATION, UNKNOWN',
+                  'One of: ADD_CUSTOMER, ADD_UDHAAR, RECORD_PAYMENT, CHECK_SALES, CHECK_STOCK, UPDATE_STOCK, CHECK_BALANCE, ADD_SALE, DISAMBIGUATE, CONFIRM, CANCEL, CORRECT_AMOUNT, END_CONVERSATION, UNKNOWN',
               },
               customerName: { type: Type.STRING, nullable: true },
               localityHint: { type: Type.STRING, nullable: true },
@@ -1184,7 +1185,7 @@ async function startServer() {
       res.json({ usedGemini: true, parsed });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gemini request failed';
-      res.status(502).json({ usedGemini: false, error: msg, parsed: null });
+      res.json({ usedGemini: false, error: msg, parsed: null });
     }
   });
 

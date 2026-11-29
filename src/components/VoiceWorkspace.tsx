@@ -102,6 +102,8 @@ export function VoiceWorkspace({
       setCorrectedValue('');
     } else if (activeConfirmation.kind === 'KHATA' || activeConfirmation.kind === 'SALE') {
       setCorrectedValue(String(Math.round(activeConfirmation.amount)));
+    } else if (activeConfirmation.kind === 'NEW_CUSTOMER') {
+      setCorrectedValue(String(Math.round(activeConfirmation.initialBalance)));
     } else {
       setCorrectedValue(String(activeConfirmation.newQuantity));
     }
@@ -396,6 +398,20 @@ export function VoiceWorkspace({
                 <p className="font-mono text-2xl font-bold text-[#0E4D3B] tabular-nums">
                   {activeConfirmation.product.quantity} → {activeConfirmation.newQuantity}{' '}
                   {activeConfirmation.product.unit}
+                </p>
+              </div>
+            )}
+
+            {activeConfirmation.kind === 'NEW_CUSTOMER' && (
+              <div className="mt-2 space-y-1">
+                <p className="text-base font-bold text-[#0E4D3B]">
+                  + {activeConfirmation.name} ({activeConfirmation.locality})
+                </p>
+                <p className="font-mono text-xs text-[#535D57]">
+                  Phone: {formatPhone(activeConfirmation.phone)}
+                </p>
+                <p className="font-mono text-xl font-bold text-[#171C19] tabular-nums">
+                  Opening Udhaar: {formatInr(activeConfirmation.initialBalance)}
                 </p>
               </div>
             )}

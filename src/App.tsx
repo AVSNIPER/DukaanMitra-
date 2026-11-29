@@ -39,6 +39,7 @@ import {
   findMatchingCustomers,
   findMatchingProduct,
   parseLocalHinglishIntent,
+  parseSpokenCustomerDetails,
 } from './utils/voiceEngine';
 import {
   speakHindiHinglish,
@@ -338,6 +339,15 @@ export default function App() {
         setActiveConfirmation({ ...activeConfirmation, amount: newAmount, readbackPrompt: prompt });
         setWorkflowStage('CONFIRM');
         appendAssistantReply(prompt);
+      } else if (activeConfirmation.kind === 'NEW_CUSTOMER') {
+        const prompt = `Opening udhaar theek kar diya: Naya customer ${activeConfirmation.name} (${activeConfirmation.locality}) ko ${formatInr(newAmount)} opening balance ke saath khata mein add karna hai. Kya main save kar doon?`;
+        setActiveConfirmation({
+          ...activeConfirmation,
+          initialBalance: newAmount,
+          readbackPrompt: prompt,
+        });
+        setWorkflowStage('CONFIRM');
+        appendAssistantReply(prompt);
       } else if (activeConfirmation.kind === 'SALE') {
         const prompt = `Amount theek kar diya: ${formatInr(newAmount)} (${activeConfirmation.paymentMode}) ki sale save karni hai. Kya main save kar doon?`;
         setActiveConfirmation({ ...activeConfirmation, amount: newAmount, readbackPrompt: prompt });
@@ -371,126 +381,175 @@ export default function App() {
 
     const source = callOpen ? 'CALL' : 'VOICE';
 
-    // Offline protection: safely queue with operationUuid so zero duplicates happen on sync
-    if (isOffline) {
-      let queuedOp: QueuedOfflineOperation;
-      if (confirm.kind === 'KHATA') {
-        queuedOp = {
-          operationUuid: confirm.operationUuid,
-          operationType: confirm.txType === 'UDHAAR' ? 'ADD_UDHAAR' : 'RECORD_PAYMENT',
-          summary: `${confirm.txType === 'UDHAAR' ? 'Udhaar' : 'Payment'} ${formatInr(confirm.amount)} — ${confirm.customer.name} (${confirm.customer.locality})`,
-          createdAt: Date.now(),
-          payload: {
-            customerId: confirm.customer.id,
-            amount: confirm.amount,
-            note: confirm.note,
-            source,
-          },
-        };
-      } else if (confirm.kind === 'SALE') {
-        queuedOp = {
-          operationUuid: confirm.operationUuid,
-          operationType: 'ADD_SALE',
-          summary: `Sale ${formatInr(confirm.amount)} (${confirm.paymentMode})`,
-          createdAt: Date.now(),
-          payload: {
-            amount: confirm.amount,
-            paymentMode: confirm.paymentMode,
-            itemsSummary: confirm.itemsSummary,
-            source,
-          },
-        };
-      } else {
-        queuedOp = {
-          operationUuid: confirm.operationUuid,
-          operationType: 'UPDATE_STOCK',
-          summary: `Stock: ${confirm.product.name} → ${confirm.newQuantity} ${confirm.product.unit}`,
-          createdAt: Date.now(),
-          payload: {
-            productId: confirm.product.id,
-            newQuantity: confirm.newQuantity,
-          },
-        };
+      if (confirm.kind === 'NEW_CUSTOMER') {
+        if (isOffline) {
+          setWorkflowStage('IDLE');
+          setIsProcessing(false);
+          appendAssistantReply(
+            'Naya customer add karne ke liye kripya Online Mode chalu karein.',
+            { isWarning: true }
+          );
+          return;
+        }
+        try {
+          setWorkflowStage('VERIFY');
+          const res = await fetch('/api/customers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: confirm.name,
+              locality: confirm.locality,
+              phone: confirm.phone,
+              initialBalance: confirm.initialBalance,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Customer add nahi ho saka.');
+          if (data.snapshot) setSnapshot(data.snapshot);
+          setWorkflowStage('RESPOND');
+          const balText =
+            confirm.initialBalance > 0
+              ? ` Opening udhaar ${formatInr(confirm.initialBalance)} bhi add ho gaya.`
+              : '';
+          appendAssistantReply(
+            `Ho gaya! Naya customer ${data.customer.name} (${data.customer.locality}) khata mein successfully jud gaya.${balText}`,
+            {
+              richCard: data.customer ? { customerBalance: data.customer } : undefined,
+              followUp: FOLLOW_UP_MESSAGE,
+            }
+          );
+        } catch (err) {
+          setWorkflowStage('IDLE');
+          const msg = err instanceof Error ? err.message : 'Customer save nahi ho saka.';
+          appendAssistantReply(`Maaf kijiye, customer add karte waqt samasya aayi: ${msg}`, {
+            isWarning: true,
+          });
+        } finally {
+          setIsProcessing(false);
+        }
+        return;
       }
-      persistQueue([...offlineQueue, queuedOp]);
-      setWorkflowStage('RESPOND');
-      setIsProcessing(false);
-      appendAssistantReply(
-        `Internet band hai, isliye "${queuedOp.summary}" ko safely queue kar liya gaya hai. Network aate hi bina duplicate ke save ho jayega.`,
-        { isWarning: true, followUp: FOLLOW_UP_MESSAGE }
-      );
-      return;
-    }
 
-    try {
-      setWorkflowStage('VERIFY');
-      if (confirm.kind === 'KHATA') {
-        const res = await fetch('/api/khata/transaction', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customerId: confirm.customer.id,
-            type: confirm.txType,
-            amount: confirm.amount,
-            note: confirm.note,
-            source,
+      // Offline protection: safely queue with operationUuid so zero duplicates happen on sync
+      if (isOffline) {
+        let queuedOp: QueuedOfflineOperation;
+        if (confirm.kind === 'KHATA') {
+          queuedOp = {
             operationUuid: confirm.operationUuid,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Transaction failed');
-        if (data.snapshot) setSnapshot(data.snapshot);
-        setWorkflowStage('RESPOND');
-        appendAssistantReply(data.message, {
-          richCard: data.customer ? { customerBalance: data.customer } : undefined,
-          followUp: FOLLOW_UP_MESSAGE,
-        });
-      } else if (confirm.kind === 'SALE') {
-        const res = await fetch('/api/sales', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            amount: confirm.amount,
-            paymentMode: confirm.paymentMode,
-            itemsSummary: confirm.itemsSummary,
-            source,
+            operationType: confirm.txType === 'UDHAAR' ? 'ADD_UDHAAR' : 'RECORD_PAYMENT',
+            summary: `${confirm.txType === 'UDHAAR' ? 'Udhaar' : 'Payment'} ${formatInr(confirm.amount)} — ${confirm.customer.name} (${confirm.customer.locality})`,
+            createdAt: Date.now(),
+            payload: {
+              customerId: confirm.customer.id,
+              amount: confirm.amount,
+              note: confirm.note,
+              source,
+            },
+          };
+        } else if (confirm.kind === 'SALE') {
+          queuedOp = {
             operationUuid: confirm.operationUuid,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Sale save failed');
-        if (data.snapshot) setSnapshot(data.snapshot);
+            operationType: 'ADD_SALE',
+            summary: `Sale ${formatInr(confirm.amount)} (${confirm.paymentMode})`,
+            createdAt: Date.now(),
+            payload: {
+              amount: confirm.amount,
+              paymentMode: confirm.paymentMode,
+              itemsSummary: confirm.itemsSummary,
+              source,
+            },
+          };
+        } else {
+          queuedOp = {
+            operationUuid: confirm.operationUuid,
+            operationType: 'UPDATE_STOCK',
+            summary: `Stock: ${confirm.product.name} → ${confirm.newQuantity} ${confirm.product.unit}`,
+            createdAt: Date.now(),
+            payload: {
+              productId: confirm.product.id,
+              newQuantity: confirm.newQuantity,
+            },
+          };
+        }
+        persistQueue([...offlineQueue, queuedOp]);
         setWorkflowStage('RESPOND');
-        appendAssistantReply(data.message, {
-          richCard: data.snapshot ? { salesSummary: data.snapshot.todaySummary } : undefined,
-          followUp: FOLLOW_UP_MESSAGE,
-        });
-      } else {
-        const res = await fetch(`/api/products/${confirm.product.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ quantity: confirm.newQuantity }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Stock update failed');
-        if (data.snapshot) setSnapshot(data.snapshot);
-        setWorkflowStage('RESPOND');
-        appendAssistantReply(data.message, {
-          richCard: data.product ? { productStock: data.product } : undefined,
-          isWarning: data.product && data.product.quantity <= data.product.minThreshold,
-          followUp: FOLLOW_UP_MESSAGE,
-        });
+        setIsProcessing(false);
+        appendAssistantReply(
+          `Internet band hai, isliye "${queuedOp.summary}" ko safely queue kar liya gaya hai. Network aate hi bina duplicate ke save ho jayega.`,
+          { isWarning: true, followUp: FOLLOW_UP_MESSAGE }
+        );
+        return;
       }
-    } catch (err) {
-      setWorkflowStage('IDLE');
-      const msg = err instanceof Error ? err.message : 'Save nahi ho saka.';
-      appendAssistantReply(`Maaf kijiye, save karte waqt samasya aayi: ${msg}`, {
-        isWarning: true,
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [activeConfirmation, appendAssistantReply, callOpen, isOffline, offlineQueue, persistQueue]);
+
+      try {
+        setWorkflowStage('VERIFY');
+        if (confirm.kind === 'KHATA') {
+          const res = await fetch('/api/khata/transaction', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              customerId: confirm.customer.id,
+              type: confirm.txType,
+              amount: confirm.amount,
+              note: confirm.note,
+              source,
+              operationUuid: confirm.operationUuid,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Transaction failed');
+          if (data.snapshot) setSnapshot(data.snapshot);
+          setWorkflowStage('RESPOND');
+          appendAssistantReply(data.message, {
+            richCard: data.customer ? { customerBalance: data.customer } : undefined,
+            followUp: FOLLOW_UP_MESSAGE,
+          });
+        } else if (confirm.kind === 'SALE') {
+          const res = await fetch('/api/sales', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              amount: confirm.amount,
+              paymentMode: confirm.paymentMode,
+              itemsSummary: confirm.itemsSummary,
+              source,
+              operationUuid: confirm.operationUuid,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Sale save failed');
+          if (data.snapshot) setSnapshot(data.snapshot);
+          setWorkflowStage('RESPOND');
+          appendAssistantReply(data.message, {
+            richCard: data.snapshot ? { salesSummary: data.snapshot.todaySummary } : undefined,
+            followUp: FOLLOW_UP_MESSAGE,
+          });
+        } else {
+          const res = await fetch(`/api/products/${confirm.product.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quantity: confirm.newQuantity }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Stock update failed');
+          if (data.snapshot) setSnapshot(data.snapshot);
+          setWorkflowStage('RESPOND');
+          appendAssistantReply(data.message, {
+            richCard: data.product ? { productStock: data.product } : undefined,
+            isWarning: data.product && data.product.quantity <= data.product.minThreshold,
+            followUp: FOLLOW_UP_MESSAGE,
+          });
+        }
+      } catch (err) {
+        setWorkflowStage('IDLE');
+        const msg = err instanceof Error ? err.message : 'Save nahi ho saka.';
+        appendAssistantReply(`Maaf kijiye, save karte waqt samasya aayi: ${msg}`, {
+          isWarning: true,
+        });
+      } finally {
+        setIsProcessing(false);
+      }
+    }, [activeConfirmation, appendAssistantReply, callOpen, isOffline, offlineQueue, persistQueue]);
 
   const handleCancelPending = useCallback(() => {
     setActiveConfirmation(null);
@@ -632,12 +691,14 @@ export default function App() {
       const products = snapshot?.products ?? [];
 
       let parsed: ParsedIntent | null = null;
-      if (!isOffline) {
+      const localCandidate = parseLocalHinglishIntent(clean, customers, products);
+      if (!isOffline && localCandidate.intent === 'UNKNOWN') {
         try {
           const res = await fetch('/api/voice/parse', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ utterance: clean, pendingStateHint: 'IDLE' }),
+            signal: AbortSignal.timeout(1200),
           });
           if (res.ok) {
             const data = await res.json();
@@ -650,13 +711,64 @@ export default function App() {
         }
       }
       if (!parsed) {
-        parsed = parseLocalHinglishIntent(clean, customers, products);
+        parsed = localCandidate;
       }
 
       setIsProcessing(false);
 
       // Route intent
       switch (parsed.intent) {
+        case 'ADD_CUSTOMER': {
+          const details = parseSpokenCustomerDetails(clean, customers);
+          const candidateName = (parsed.customerName?.trim() || details.name).trim();
+          if (!candidateName || candidateName.length < 2) {
+            setWorkflowStage('VALIDATE');
+            appendAssistantReply(
+              "Kis naam se naya customer add karna hai? Udaharan: 'Naya customer Deepak Kushwaha Gandhi Nagar add kar do'."
+            );
+            return;
+          }
+          const locality = parsed.localityHint?.trim() || details.locality || 'Main Market';
+          const phone =
+            parsed.phoneHint && parsed.phoneHint.replace(/\D/g, '').length === 10
+              ? parsed.phoneHint.replace(/\D/g, '')
+              : details.phone;
+          const initialBalance =
+            typeof parsed.amount === 'number' && parsed.amount > 0
+              ? parsed.amount
+              : details.initialBalance;
+
+          const existingByNameLoc = customers.find(
+            (c) =>
+              c.name.toLowerCase() === candidateName.toLowerCase() &&
+              c.locality.toLowerCase() === locality.toLowerCase()
+          );
+          if (existingByNameLoc) {
+            setWorkflowStage('VALIDATE');
+            appendAssistantReply(
+              `${existingByNameLoc.name} (${existingByNameLoc.locality}) pehle se khata mein maujood hain (Balance: ${formatInr(existingByNameLoc.balance)}).`,
+              { richCard: { customerBalance: existingByNameLoc }, isWarning: true }
+            );
+            return;
+          }
+
+          const balPhrase =
+            initialBalance > 0 ? ` aur opening udhaar ${formatInr(initialBalance)}` : '';
+          const prompt = `Naya customer ${candidateName} (${locality})${balPhrase} khata mein add karna hai. Kya main ise save kar doon?`;
+          setActiveConfirmation({
+            kind: 'NEW_CUSTOMER',
+            operationUuid: generateUuid(),
+            name: candidateName,
+            locality,
+            phone,
+            initialBalance,
+            readbackPrompt: prompt,
+          });
+          setWorkflowStage('CONFIRM');
+          appendAssistantReply(prompt);
+          return;
+        }
+
         case 'ADD_UDHAAR':
         case 'RECORD_PAYMENT': {
           const isPayment = parsed.intent === 'RECORD_PAYMENT';
@@ -683,9 +795,27 @@ export default function App() {
             customers
           );
           if (matches.length === 0) {
+            if (!isPayment) {
+              const details = parseSpokenCustomerDetails(clean, customers);
+              const newName = details.name || name;
+              const newLoc = parsed.localityHint?.trim() || details.locality || 'Main Market';
+              const prompt = `'${newName}' abhi khata mein nahi hain. Kya main naya customer ${newName} (${newLoc}) banakar ${formatInr(amount)} udhaar save kar doon?`;
+              setActiveConfirmation({
+                kind: 'NEW_CUSTOMER',
+                operationUuid: generateUuid(),
+                name: newName,
+                locality: newLoc,
+                phone: details.phone,
+                initialBalance: amount,
+                readbackPrompt: prompt,
+              });
+              setWorkflowStage('CONFIRM');
+              appendAssistantReply(prompt);
+              return;
+            }
             setWorkflowStage('VALIDATE');
             appendAssistantReply(
-              `'${name}' naam ka koi customer khata mein nahi mila. Aap Khata tab mein naya customer jodein ya sahi naam bolein.`,
+              `'${name}' naam ka koi customer khata mein nahi mila. Aap bol kar naya customer add kar sakte hain: 'Naya customer ${name} add kar do'.`,
               { isWarning: true }
             );
             return;
@@ -1456,6 +1586,20 @@ export default function App() {
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-[#E3DFD5] bg-white divide-y divide-[#EFEDE7]">
                   {[
+                    {
+                      title:
+                        language === 'HINDI'
+                          ? 'माइक से बोलकर नया ग्राहक (नाम) जोड़ें'
+                          : language === 'ENGLISH'
+                            ? 'Add New Customer Name via Voice Mic'
+                            : 'Mic se Bol kar Naya Customer Name Add Karein',
+                      subtitle:
+                        '"Naya customer Deepak Kushwaha Gandhi Nagar khata mein add kar do."',
+                      action: () =>
+                        runDemoScenario(
+                          'Naya customer Deepak Kushwaha Gandhi Nagar khata mein add kar do.'
+                        ),
+                    },
                     {
                       title: t.demo1Title,
                       subtitle: t.demo1Sub,

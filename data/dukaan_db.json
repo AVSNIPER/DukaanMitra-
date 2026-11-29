@@ -1,5 +1,5 @@
 {
-  "nextCustomerId": 12,
+  "nextCustomerId": 13,
   "nextTxId": 16,
   "nextProductId": 11,
   "nextSaleId": 18,
@@ -93,6 +93,16 @@
       "balance": 500,
       "createdAt": 1795928213468,
       "updatedAt": 1795928228920
+    },
+    {
+      "id": 12,
+      "customerCode": "CUST-112",
+      "name": "Deepak Kushwaha",
+      "locality": "Gandhi Nagar",
+      "phone": "9810043319",
+      "balance": 0,
+      "createdAt": 1795936691770,
+      "updatedAt": 1795936691770
     }
   ],
   "transactions": [

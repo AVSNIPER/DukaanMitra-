@@ -129,6 +129,45 @@ export function parseLocalHinglishIntent(
     return { intent: 'CHECK_SALES' };
   }
 
+  // Detect "Mic se bol kar kisi ka name add karna" / ADD_CUSTOMER intent
+  const isAddCustomerIntent =
+    [
+      'naya customer',
+      'new customer',
+      'naya grahak',
+      'naya khata',
+      'naam add',
+      'name add',
+      'naam jodo',
+      'naam jod',
+      'naam likho',
+      'customer add',
+      'customer jodo',
+      'grahak jodo',
+      'khata kholo',
+      'khata banao',
+      'नया ग्राहक',
+      'नया कस्टमर',
+      'नाम जोड़ो',
+      'नाम जोड़ो',
+      'नाम ऐड',
+    ].some((k) => lower.includes(k) || raw.includes(k)) ||
+    (/\b(?:add|jodo|jod)\b/i.test(lower) &&
+      /\b(?:customer|grahak|naam|name)\b/i.test(lower) &&
+      !lower.includes('udhaar') &&
+      !lower.includes('udhar'));
+
+  if (isAddCustomerIntent) {
+    const details = parseSpokenCustomerDetails(raw, customers);
+    return {
+      intent: 'ADD_CUSTOMER',
+      customerName: details.name || null,
+      localityHint: details.locality || null,
+      phoneHint: details.phone || null,
+      amount: details.initialBalance > 0 ? details.initialBalance : null,
+    };
+  }
+
   if (
     amount !== null &&
     ['sale', 'bikri'].some((k) => lower.includes(k)) &&
@@ -213,7 +252,8 @@ export function parseLocalHinglishIntent(
     ) && amount !== null;
   if (isUdhaar) {
     const fallbackName =
-      normalized.trim().match(/^([A-Za-z]+(?:\s+[A-Za-z]+)?)\s+(?:ko|ka|ke|ne)\b/i)?.[1] ?? null;
+      normalized.trim().match(/^([A-Za-z]+(?:\s+[A-Za-z]+)?)\s+(?:ko|ka|ke|ne)\b/i)?.[1] ??
+      extractCandidateNameFromSentence(normalized);
     return {
       intent: 'ADD_UDHAAR',
       customerName: customerName || fallbackName,
@@ -237,6 +277,183 @@ export function parseLocalHinglishIntent(
   }
 
   return { intent: 'UNKNOWN' };
+}
+
+function toTitleCaseWords(input: string): string {
+  return input
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => (/^[a-zA-Z]/.test(w) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w))
+    .join(' ');
+}
+
+function generateUniquePlaceholderPhone(existingCustomers: Customer[], seedText: string): string {
+  const existingPhones = new Set(existingCustomers.map((c) => c.phone));
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) {
+    hash = (hash * 31 + seedText.charCodeAt(i)) % 90000;
+  }
+  for (let offset = 0; offset < 1000; offset++) {
+    const suffix = String(10000 + ((hash + offset) % 90000)).padStart(5, '0');
+    const candidate = `98100${suffix}`;
+    if (!existingPhones.has(candidate)) {
+      return candidate;
+    }
+  }
+  return '9810099999';
+}
+
+function extractCandidateNameFromSentence(text: string): string | null {
+  const details = parseSpokenCustomerDetails(text, []);
+  return details.name || null;
+}
+
+/**
+ * Parses a spoken customer name (and optional locality/mohalla, 10-digit phone, and opening balance)
+ * from any Hindi, Hinglish, or English voice utterance.
+ * Works both for full commands ("Naya customer Deepak Kushwaha Gandhi Nagar add kar do")
+ * and direct mic dictation inside the Add Customer modal ("Deepak Kushwaha, Gandhi Nagar").
+ */
+export function parseSpokenCustomerDetails(
+  raw: string,
+  existingCustomers: Customer[] = []
+): {
+  name: string;
+  locality: string;
+  phone: string;
+  initialBalance: number;
+} {
+  let working = normalizeDevanagari(raw).trim();
+
+  // 1. Extract 10-digit mobile number if spoken (even with spaces/hyphens like 98765 43210)
+  let phone = '';
+  const tenDigitMatch = working.match(/\b([6-9]\d{4}[\s-]?\d{5})\b/);
+  if (tenDigitMatch) {
+    phone = tenDigitMatch[1].replace(/\D/g, '');
+    working = working.replace(tenDigitMatch[0], ' ');
+  }
+
+  // 2. Extract any remaining numeric amount for opening balance
+  let initialBalance = 0;
+  const amountMatches = [...working.matchAll(/\b(\d{1,6})\b/g)]
+    .map((m) => Number(m[1]))
+    .filter((n) => Number.isFinite(n) && n > 0 && n <= 500000);
+  if (amountMatches.length > 0) {
+    initialBalance = amountMatches[0];
+    working = working.replace(/\b\d{1,6}\b/g, ' ');
+  }
+
+  // 3. Extract locality / mohalla if present (e.g., "Gandhi Nagar", "Station Road", "Patel Chowk", "Main Bazaar", "Civil Lines", "Nehru Colony")
+  let locality = '';
+  const localityPattern =
+    /\b([A-Za-z\u0900-\u097F]+\s+(?:Road|Nagar|Colony|Chowk|Bazaar|Bazar|Market|Lines|Gali|Mohalla|Vihar|Pur|Marg|роड|नगर|कॉलोनी|चौक|बाजार|मोहल्ला))\b/i;
+  const locMatch = working.match(localityPattern);
+  if (locMatch) {
+    locality = toTitleCaseWords(locMatch[1]);
+    working = working.replace(locMatch[0], ' ');
+  }
+
+  // 4. Strip command filler words in Hindi, Hinglish, and English to isolate the person's name
+  const stopWords = new Set([
+    'naya',
+    'naye',
+    'nayi',
+    'new',
+    'customer',
+    'grahak',
+    'khata',
+    'khaata',
+    'mein',
+    'me',
+    'par',
+    'pe',
+    'ka',
+    'ki',
+    'ke',
+    'ko',
+    'ne',
+    'se',
+    'naam',
+    'name',
+    'add',
+    'jodo',
+    'jod',
+    'jodiye',
+    'karo',
+    'kar',
+    'do',
+    'de',
+    'dijiye',
+    'likho',
+    'likh',
+    'banao',
+    'kholo',
+    'register',
+    'save',
+    'phone',
+    'mobile',
+    'number',
+    'no',
+    'mohalla',
+    'address',
+    'locality',
+    'area',
+    'wale',
+    'wala',
+    'rupaye',
+    'rupaya',
+    'rs',
+    'inr',
+    'udhaar',
+    'udhar',
+    'balance',
+    'opening',
+    'diya',
+    'dena',
+    'hai',
+    'hain',
+    'एक',
+    'नया',
+    'ग्राहक',
+    'कस्टमर',
+    'का',
+    'को',
+    'नाम',
+    'खाता',
+    'में',
+    'जोड़ो',
+    'जोड़ो',
+    'करो',
+    'कर',
+    'दो',
+    'लिखो',
+    'मोबाइल',
+    'नंबर',
+  ]);
+
+  const cleanedTokens = working
+    .replace(/[,.;:!?/\\()[\]"']/g, ' ')
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0 && !stopWords.has(t.toLowerCase()));
+
+  const rawName = cleanedTokens.slice(0, 3).join(' ');
+  const name = toTitleCaseWords(rawName);
+
+  if (!locality) {
+    locality = 'Main Market';
+  }
+  if (!phone || phone.length !== 10) {
+    phone = generateUniquePlaceholderPhone(existingCustomers, `${name}-${locality}`);
+  }
+
+  return {
+    name,
+    locality,
+    phone,
+    initialBalance,
+  };
 }
 
 export function findMatchingCustomers(

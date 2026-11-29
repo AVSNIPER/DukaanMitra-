@@ -116,6 +116,7 @@ export interface QueuedOfflineOperation {
 
 export interface ParsedIntent {
   intent:
+    | 'ADD_CUSTOMER'
     | 'ADD_UDHAAR'
     | 'RECORD_PAYMENT'
     | 'CHECK_SALES'
@@ -155,6 +156,15 @@ export type PendingConfirmation =
       txType: 'UDHAAR' | 'PAYMENT';
       amount: number;
       note: string;
+      readbackPrompt: string;
+    }
+  | {
+      kind: 'NEW_CUSTOMER';
+      operationUuid: string;
+      name: string;
+      locality: string;
+      phone: string;
+      initialBalance: number;
       readbackPrompt: string;
     }
   | {
