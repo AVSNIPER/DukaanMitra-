@@ -874,6 +874,61 @@ async function startServer() {
     res.status(201).json({ customer, snapshot: buildDashboardSnapshot(db) });
   });
 
+  app.patch('/api/customers/:id', (req: Request, res: Response) => {
+    const customerId = Number(req.params.id);
+    const customer = db.customers.find((c) => c.id === customerId);
+    if (!customer) {
+      res.status(404).json({ error: 'Customer database mein nahi mila.' });
+      return;
+    }
+
+    const name = String(req.body?.name ?? '').trim();
+    const locality = String(req.body?.locality ?? '').trim();
+    const phone = String(req.body?.phone ?? '').replace(/\D/g, '');
+
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Customer ka sahi naam daalein (kam se kam 2 akshar).' });
+      return;
+    }
+    if (locality.length < 2) {
+      res.status(400).json({ error: 'Address / Mohalla (Locality) sahi se daalein.' });
+      return;
+    }
+    if (phone.length !== 10) {
+      res.status(400).json({ error: '10 digit ka valid mobile number daalein.' });
+      return;
+    }
+
+    const byPhone = db.customers.find((c) => c.id !== customerId && c.phone === phone);
+    if (byPhone) {
+      res.status(409).json({
+        error: `Yeh phone number pehle se ${byPhone.name} (${byPhone.locality}) ke naam par registered hai.`,
+      });
+      return;
+    }
+
+    const byNameLocality = db.customers.find(
+      (c) =>
+        c.id !== customerId &&
+        c.name.toLowerCase() === name.toLowerCase() &&
+        c.locality.toLowerCase() === locality.toLowerCase()
+    );
+    if (byNameLocality) {
+      res.status(409).json({
+        error: `${name} (${locality}) pehle se khata mein maujood hain (${byNameLocality.phone}).`,
+      });
+      return;
+    }
+
+    customer.name = name;
+    customer.locality = locality;
+    customer.phone = phone;
+    customer.updatedAt = Date.now();
+
+    saveDatabase(db);
+    res.json({ customer, snapshot: buildDashboardSnapshot(db) });
+  });
+
   app.post('/api/khata/transaction', (req: Request, res: Response) => {
     const result = executeKhataTransaction({
       customerId: Number(req.body?.customerId),

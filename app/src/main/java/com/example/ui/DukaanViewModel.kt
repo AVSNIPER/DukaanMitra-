@@ -474,6 +474,22 @@ class DukaanViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  fun updateCustomer(
+    customerId: Long,
+    name: String,
+    locality: String,
+    phone: String,
+    onResult: (Result<CustomerEntity>) -> Unit,
+  ) {
+    viewModelScope.launch {
+      val result = repository.updateCustomer(customerId, name, locality, phone)
+      result
+        .onSuccess { showSnackbar("${it.name} (${it.locality}) ki jankari update ho gayi!") }
+        .onFailure { showSnackbar(it.message ?: "Customer details update nahi ho sake.") }
+      onResult(result)
+    }
+  }
+
   fun recordManualKhataTx(
     customerId: Long,
     type: String,

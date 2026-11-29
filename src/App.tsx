@@ -988,6 +988,38 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleUpdateCustomer = async (payload: {
+    id: number;
+    name: string;
+    locality: string;
+    phone: string;
+  }) => {
+    if (isOffline) {
+      showToast('Customer details badalne ke liye Online Mode chalu karein.');
+      return { ok: false, error: 'Offline mode active hai.' };
+    }
+    try {
+      const res = await fetch(`/api/customers/${payload.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: payload.name,
+          locality: payload.locality,
+          phone: payload.phone,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Customer details update nahi ho sake.' };
+      }
+      if (data.snapshot) setSnapshot(data.snapshot);
+      showToast(`${data.customer.name} (${data.customer.locality}) ki jankari update ho gayi!`);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Server se connect nahi ho saka. Kripya dobara koshish karein.' };
+    }
+  };
+
   const handleManualKhataTx = async (payload: {
     customerId: number;
     type: 'UDHAAR' | 'PAYMENT';
@@ -1462,6 +1494,7 @@ export default function App() {
             totalUdhaar={snapshot.totalUdhaar}
             todayPayments={snapshot.todayPayments}
             onAddCustomer={handleAddCustomer}
+            onUpdateCustomer={handleUpdateCustomer}
             onRecordKhataTx={handleManualKhataTx}
             onNotify={showToast}
           />

@@ -256,6 +256,66 @@ class DukaanRepository(private val db: DukaanDatabase) {
     return Result.success(entity.copy(id = id))
   }
 
+  suspend fun updateCustomer(
+    customerId: Long,
+    name: String,
+    locality: String,
+    phone: String,
+  ): Result<CustomerEntity> {
+    val existing =
+      customerDao.getCustomerById(customerId)
+        ?: return Result.failure(IllegalArgumentException("Customer database mein nahi mila."))
+
+    val cleanName = name.trim()
+    val cleanLocality = locality.trim()
+    val cleanPhone = phone.filter { it.isDigit() }
+
+    if (cleanName.length < 2) {
+      return Result.failure(IllegalArgumentException("Customer ka sahi naam daalein."))
+    }
+    if (cleanLocality.length < 2) {
+      return Result.failure(
+        IllegalArgumentException("Address / Mohalla (Locality) sahi se daalein.")
+      )
+    }
+    if (cleanPhone.length != 10) {
+      return Result.failure(IllegalArgumentException("10 digit ka valid mobile number daalein."))
+    }
+
+    val existingPhone = customerDao.findByPhone(cleanPhone)
+    if (existingPhone != null && existingPhone.id != customerId) {
+      return Result.failure(
+        IllegalStateException(
+          "Yeh phone number pehle se ${existingPhone.name} (${existingPhone.locality}) ke naam par registered hai."
+        )
+      )
+    }
+
+    val sameNameLocality =
+      customerDao.getAllCustomers().firstOrNull {
+        it.id != customerId &&
+          it.name.equals(cleanName, ignoreCase = true) &&
+          it.locality.equals(cleanLocality, ignoreCase = true)
+      }
+    if (sameNameLocality != null) {
+      return Result.failure(
+        IllegalStateException(
+          "$cleanName ($cleanLocality) pehle se khata mein maujood hain (${sameNameLocality.phone})."
+        )
+      )
+    }
+
+    val updated =
+      existing.copy(
+        name = cleanName,
+        locality = cleanLocality,
+        phone = cleanPhone,
+        updatedAt = System.currentTimeMillis(),
+      )
+    customerDao.updateCustomer(updated)
+    return Result.success(updated)
+  }
+
   /**
    * Executes confirmed Udhaar or Payment with idempotency protection (operationUuid).
    * If offline, queues into pending_operations without duplicate risk.

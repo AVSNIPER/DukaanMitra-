@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sms
@@ -400,6 +401,7 @@ private fun CustomerDetailView(
 
   var txDialogType by remember { mutableStateOf<String?>(null) } // "UDHAAR" or "PAYMENT"
   var showReminderDialog by remember { mutableStateOf(false) }
+  var showEditDialog by remember { mutableStateOf(false) }
 
   val currentCustomer = customer
   if (currentCustomer == null) {
@@ -438,6 +440,21 @@ private fun CustomerDetailView(
           style = MaterialTheme.typography.labelSmall,
           color = Color.White.copy(alpha = 0.85f),
         )
+      }
+      OutlinedButton(
+        onClick = { showEditDialog = true },
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.height(38.dp),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Edit,
+          contentDescription = "Edit Customer Details",
+          modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text("Edit Details", style = MaterialTheme.typography.labelMedium)
       }
     }
 
@@ -560,6 +577,20 @@ private fun CustomerDetailView(
       },
     )
   }
+
+  if (showEditDialog) {
+    EditCustomerDialog(
+      customer = currentCustomer,
+      onDismiss = { showEditDialog = false },
+      onSave = { newName, newLocality, newPhone, onError ->
+        viewModel.updateCustomer(currentCustomer.id, newName, newLocality, newPhone) { res ->
+          res
+            .onSuccess { showEditDialog = false }
+            .onFailure { onError(it.message ?: "Customer details update nahi ho sake.") }
+        }
+      },
+    )
+  }
 }
 
 @Composable
@@ -677,6 +708,74 @@ private fun AddCustomerDialog(
         colors = ButtonDefaults.buttonColors(containerColor = ForestTeal),
       ) {
         Text("Save Customer")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Cancel") }
+    },
+  )
+}
+
+@Composable
+private fun EditCustomerDialog(
+  customer: CustomerEntity,
+  onDismiss: () -> Unit,
+  onSave: (name: String, locality: String, phone: String, onError: (String) -> Unit) -> Unit,
+) {
+  var name by remember(customer.id) { mutableStateOf(customer.name) }
+  var locality by remember(customer.id) { mutableStateOf(customer.locality) }
+  var phone by remember(customer.id) { mutableStateOf(customer.phone) }
+  var errorText by remember { mutableStateOf<String?>(null) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Edit Customer Details") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = "ID: ${customer.customerCode} · Naam, Address / Mohalla ya 10-digit Phone Number update karein.",
+          style = MaterialTheme.typography.bodyMedium,
+          color = InkSecondary,
+        )
+        OutlinedTextField(
+          value = name,
+          onValueChange = { name = it },
+          label = { Text("Customer Ka Naam *") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = locality,
+          onValueChange = { locality = it },
+          label = { Text("Address / Mohalla (Locality) *") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = phone,
+          onValueChange = { phone = it.filter { ch -> ch.isDigit() }.take(10) },
+          label = { Text("Mobile Number (10 digits) *") },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        if (errorText != null) {
+          Text(errorText!!, color = SemanticRed, style = MaterialTheme.typography.bodyMedium)
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          if (name.trim().length < 2 || locality.trim().length < 2 || phone.length != 10) {
+            errorText = "Naam, address/locality aur 10-digit phone number sahi se bharein."
+          } else {
+            onSave(name, locality, phone) { err -> errorText = err }
+          }
+        },
+        colors = ButtonDefaults.buttonColors(containerColor = ForestTeal),
+      ) {
+        Text("Save Changes")
       }
     },
     dismissButton = {

@@ -5,6 +5,7 @@ import {
   Copy,
   ExternalLink,
   MessageCircle,
+  Pencil,
   Plus,
   Search,
   UserPlus,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { Customer, KhataTransaction } from '../types';
 import { formatInr, formatPhone, formatTimestamp } from '../utils/format';
+import { validateCustomerDetails } from '../utils/customerValidation';
 import {
   buildKhataShareMessage,
   buildWhatsAppShareUrl,
@@ -29,6 +31,12 @@ interface KhataModuleProps {
     phone: string;
     initialBalance: number;
   }) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateCustomer: (payload: {
+    id: number;
+    name: string;
+    locality: string;
+    phone: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
   onRecordKhataTx: (payload: {
     customerId: number;
     type: 'UDHAAR' | 'PAYMENT';
@@ -44,6 +52,7 @@ export function KhataModule({
   totalUdhaar,
   todayPayments,
   onAddCustomer,
+  onUpdateCustomer,
   onRecordKhataTx,
   onNotify,
 }: KhataModuleProps) {
@@ -51,6 +60,7 @@ export function KhataModule({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'due' | 'clear'>('all');
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [txModal, setTxModal] = useState<{ customer: Customer; type: 'UDHAAR' | 'PAYMENT' } | null>(
     null
   );
@@ -115,14 +125,24 @@ export function KhataModule({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setReminderCustomer(selectedCustomer)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#25D366] px-4 text-sm font-bold text-[#062814] transition-colors hover:bg-[#1EBE5D] whitespace-nowrap"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Share via WhatsApp
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setEditingCustomer(selectedCustomer)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/25 whitespace-nowrap"
+            >
+              <Pencil className="h-4 w-4" />
+              Edit Details
+            </button>
+            <button
+              type="button"
+              onClick={() => setReminderCustomer(selectedCustomer)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#25D366] px-4 text-sm font-bold text-[#062814] transition-colors hover:bg-[#1EBE5D] whitespace-nowrap"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Share via WhatsApp
+            </button>
+          </div>
         </div>
 
         {/* Account Balance & Primary Actions */}
@@ -227,6 +247,22 @@ export function KhataModule({
             transactions={customerTxs}
             onClose={() => setReminderCustomer(null)}
             onNotify={onNotify}
+          />
+        )}
+
+        {editingCustomer && (
+          <EditCustomerModal
+            customer={editingCustomer}
+            existingCustomers={customers}
+            onClose={() => setEditingCustomer(null)}
+            onSubmit={async (payload) => {
+              const res = await onUpdateCustomer({
+                id: editingCustomer.id,
+                ...payload,
+              });
+              if (res.ok) setEditingCustomer(null);
+              return res;
+            }}
           />
         )}
       </div>
@@ -485,6 +521,152 @@ function AddCustomerModal({
             className="min-h-[44px] rounded-xl bg-[#0E4D3B] px-5 text-sm font-bold text-white hover:bg-[#083528] disabled:opacity-60"
           >
             {saving ? 'Saving...' : 'Save Customer'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditCustomerModal({
+  customer,
+  existingCustomers,
+  onClose,
+  onSubmit,
+}: {
+  customer: Customer;
+  existingCustomers: Customer[];
+  onClose: () => void;
+  onSubmit: (payload: {
+    name: string;
+    locality: string;
+    phone: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+}) {
+  const [name, setName] = useState(customer.name);
+  const [locality, setLocality] = useState(customer.locality);
+  const [phone, setPhone] = useState(customer.phone);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setError(null);
+    const check = validateCustomerDetails(
+      { customerId: customer.id, name, locality, phone },
+      existingCustomers
+    );
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await onSubmit({
+        name: check.cleanName,
+        locality: check.cleanLocality,
+        phone: check.cleanPhone,
+      });
+      if (!res.ok) setError(res.error || 'Customer details update nahi ho sake.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit Customer Details"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    >
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-[#171C19]">Edit Customer Details</h3>
+            <p className="text-xs text-[#535D57]">
+              ID: {customer.customerCode} · Naam, Address / Mohalla ya Phone Number badlein
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close edit modal"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#535D57] hover:bg-[#F7F6F2]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-3.5">
+          <div>
+            <label
+              htmlFor="edit-customer-name"
+              className="mb-1 block text-xs font-semibold text-[#535D57]"
+            >
+              Customer Ka Naam *
+            </label>
+            <input
+              id="edit-customer-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Customer Ka Naam *"
+              className="min-h-[46px] w-full rounded-xl border border-[#E3DFD5] px-3.5 text-sm text-[#171C19] focus:border-[#0E4D3B] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="edit-customer-locality"
+              className="mb-1 block text-xs font-semibold text-[#535D57]"
+            >
+              Address / Mohalla (Locality) *
+            </label>
+            <input
+              id="edit-customer-locality"
+              type="text"
+              value={locality}
+              onChange={(e) => setLocality(e.target.value)}
+              placeholder="Address / Mohalla (e.g. Gandhi Road, Shop 4) *"
+              className="min-h-[46px] w-full rounded-xl border border-[#E3DFD5] px-3.5 text-sm text-[#171C19] focus:border-[#0E4D3B] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="edit-customer-phone"
+              className="mb-1 block text-xs font-semibold text-[#535D57]"
+            >
+              10-Digit Mobile Number *
+            </label>
+            <input
+              id="edit-customer-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              placeholder="10-Digit Mobile Number *"
+              className="min-h-[46px] w-full rounded-xl border border-[#E3DFD5] px-3.5 font-mono text-sm text-[#171C19] focus:border-[#0E4D3B] focus:outline-none"
+            />
+          </div>
+
+          {error && <p className="text-xs font-medium text-[#C42424]">{error}</p>}
+        </div>
+
+        <div className="mt-5 flex justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] rounded-xl border border-[#E3DFD5] px-4 text-sm font-semibold text-[#535D57]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleSave}
+            className="min-h-[44px] rounded-xl bg-[#0E4D3B] px-5 text-sm font-bold text-white hover:bg-[#083528] disabled:opacity-60"
+          >
+            {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
       </div>
